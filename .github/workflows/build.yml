@@ -80,11 +80,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: .\build.ps1
-      - name: Check the shared rules
+      - name: Check the shared rules and the display engine
         run: |
-          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /define:NETFRAMEWORK /out:CoreTest.exe /r:System.Web.Extensions.dll src\core\Core.cs src\core\Scene.cs tests\CoreTest.cs
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /define:NETFRAMEWORK /platform:x64 /main:EngineTest /out:EngineTest.exe /r:System.Management.dll /r:System.Web.Extensions.dll src\core\Core.cs src\core\Scene.cs src\windows\Engine.cs tests\CoreTest.cs tests\EngineTest.cs
           if ($LASTEXITCODE) { exit 1 }
-          .\CoreTest.exe
+          .\EngineTest.exe
       - name: Drive the window
         run: .\tests\windows.ps1
       - name: Build the installer and portable zip

@@ -5,6 +5,7 @@ using System.Threading;
 using OledLook;
 
 // Runs against the real display, then puts back the curve and brightness it found.
+// Quit OLED Look and Magnifier first: only one app at a time can control saturation and dimming.
 static class EngineTest
 {
     static int failed;
@@ -40,10 +41,14 @@ static class EngineTest
             back = e.ReadColorEffect();
             Check("extra dim lowers white to 30% " + err, err == null && back != null && Math.Abs(back[0] + back[5] + back[10] - 0.3) < 1e-3);
 
-            b.Request(30); b.WaitIdle(5000); Thread.Sleep(500);
-            Check("brightness set to 30, reads " + WmiBrightness.Read(), WmiBrightness.Read() == 30);
-            b.Request(null); b.WaitIdle(5000); Thread.Sleep(500);
-            Check("brightness put back to " + startLevel + ", reads " + WmiBrightness.Read(), WmiBrightness.Read() == startLevel);
+            if (startLevel == null) Console.WriteLine("SKIP  brightness: this screen's can't be set");
+            else
+            {
+                b.Request(30); b.WaitIdle(5000); Thread.Sleep(500);
+                Check("brightness set to 30, reads " + WmiBrightness.Read(), WmiBrightness.Read() == 30);
+                b.Request(null); b.WaitIdle(5000); Thread.Sleep(500);
+                Check("brightness put back to " + startLevel + ", reads " + WmiBrightness.Read(), WmiBrightness.Read() == startLevel);
+            }
 
             Store store = new Store(dir);
             Settings s = store.Load();

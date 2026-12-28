@@ -81,7 +81,7 @@ namespace OledLook
             if (matrix && !magReady) magReady = MagInitialize();
             if (magReady)
             {
-                if (!MagSetFullscreenColorEffect(ColorMatrix(p.Saturation, p.Dim))) problem = problem ?? "Saturation and dimming are off because another app, such as Magnifier, is controlling screen color.";
+                if (!MagSetFullscreenColorEffect(ColorMatrix(p.Saturation, p.Dim)) && matrix) problem = problem ?? "Saturation and dimming are off because another app, such as Magnifier, is controlling screen color.";
             }
             else if (matrix) problem = problem ?? "Saturation and dimming aren't available on this system.";
             return problem;

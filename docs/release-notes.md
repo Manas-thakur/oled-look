@@ -1,6 +1,16 @@
-OLED Look now runs on Windows, macOS and Linux.
+A new look for OLED Look, and profiles that switch by themselves.
 
-New in 1.1.1: OLED Look is now open source under the MIT license, and every package includes it. The app itself works the same as 1.1.0.
+## New in 1.2.0
+
+- **Redesigned window.** Each profile shows a small picture of its real effect, and the profile page has a larger preview, a shadow check and a live tone curve.
+- **Schedule.** Start a profile at a set time, such as Reading at 21:00.
+- **Profiles for apps and games.** A profile turns on while an app is in front and goes away when you leave it.
+- **Off switch.** See your original colors without quitting. Shortcut 0 now turns OLED Look off and on. It replaces the *Original* profile.
+- **Extra dim.** Go darker than your screen's lowest brightness.
+- **Export and import** profiles as a file that works on Windows, macOS and Linux.
+- **Smaller things:** profiles fade into each other, each slider has a reset, profiles can be duplicated and reordered, and deleting one can be undone. On macOS and Linux there are new `--on`, `--off` and `--toggle` commands.
+
+Your existing profiles are kept.
 
 ## Which file to download
 
@@ -26,10 +36,12 @@ The packages aren't signed with a paid developer certificate, so Windows and mac
 
 | | Windows | macOS | Linux (X11) | Linux (GNOME on Wayland) |
 | --- | --- | --- | --- | --- |
-| Contrast, shadow depth, warmth | Yes | Yes | Yes | Experimental |
+| Contrast, shadows, warmth, extra dim | Yes | Yes | Yes | Experimental |
 | Saturation | Yes | No, macOS doesn't allow it | Depends on the graphics driver | No |
 | Brightness | Laptop screens | Built-in screens | Laptop screens | Laptop screens |
 | Keyboard shortcuts | Yes | Yes | Yes | Through your desktop's settings |
+| Schedule | Yes | Yes | Yes | Yes |
+| Profiles for apps, fading | Yes | Yes | Yes | No |
 
 Other Wayland desktops, such as KDE Plasma and Sway, don't let apps change screen color. Use an X11 session there.
 
