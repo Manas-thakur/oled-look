@@ -1,16 +1,16 @@
 name: Build
-# Builds, installs and tests every package. Pushing a tag like v1.2.0 also publishes them as a release.
+# Builds, installs and tests every package on each push.
+# On main, if VERSION has no release yet, it also tags the commit and publishes the release.
 on:
   push:
     branches: ['**']
-    tags: ['v*']
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  cancel-in-progress: ${{ github.ref_name != 'main' }}
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
@@ -111,17 +111,33 @@ jobs:
         with: { name: packages-windows, path: dist/*, if-no-files-found: error }
 
   release:
-    if: github.ref_type == 'tag'
+    if: github.ref_name == 'main'
     needs: [linux, macos, windows]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
-      - run: test "$GITHUB_REF_NAME" = "v$(tr -d '[:space:]' < VERSION)"
+      - name: See whether this version is already released
+        id: version
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)
+          echo "v=$v" >> "$GITHUB_OUTPUT"
+          if gh release list --limit 1000 --json tagName --jq '.[].tagName' | grep -qx "v$v"; then
+            echo "v$v is already released. Change VERSION to publish a new one." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v6
+        if: steps.version.outputs.new
         with: { pattern: packages-*, path: dist, merge-multiple: true }
-      - run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "OLED Look ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md --verify-tag
+      - name: Publish
+        if: steps.version.outputs.new
         env:
-          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.version.outputs.v }}
+        run: |
+          (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          test "$(ls dist | wc -l)" = 11   # 6 Linux, 2 macOS, 2 Windows, checksums
+          gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "OLED Look $V" --notes-file docs/release-notes.md
