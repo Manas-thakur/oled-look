@@ -186,8 +186,9 @@ namespace OledLook
                 ListBoxItem item = list.SelectedItem as ListBoxItem;
                 if (!loading && item != null) Pick((Profile)item.Tag);
             };
-            // Clicking the profile that is already selected still leaves the other pages.
+            // Choosing the profile that is already selected still leaves the other pages.
             list.PreviewMouseLeftButtonUp += delegate { if (list.SelectedItem != null) GoTo("ProfilePage"); };
+            list.PreviewKeyDown += delegate(object o, KeyEventArgs e) { if (e.Key == Key.Enter || e.Key == Key.Space) GoTo("ProfilePage"); };
             foreach (TuneRow r in new[] { contrast, depth, dim, saturation, warmth, level }) r.Changed += Edited;
             // Checked rather than Click, so screen readers can use these too.
             Get<RadioButton>("NavAutomation").Checked += delegate { GoTo("AutomationPage"); };

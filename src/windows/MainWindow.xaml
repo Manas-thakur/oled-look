@@ -174,7 +174,7 @@
       <Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Padding" Value="8,6"/>
       <Setter Property="Template"><Setter.Value>
         <ControlTemplate TargetType="TextBox">
-          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" BorderThickness="2" BorderBrush="{Binding Background, RelativeSource={RelativeSource Self}}" Padding="{TemplateBinding Padding}">
+          <Border x:Name="b" Background="{TemplateBinding Background}" CornerRadius="6" BorderThickness="2" BorderBrush="{Binding Background, RelativeSource={RelativeSource Self}}">
             <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
           </Border>
           <ControlTemplate.Triggers>

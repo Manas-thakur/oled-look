@@ -131,7 +131,7 @@
     </Style>
     <Style Selector="CheckBox.switch:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
 
-    <Style Selector="Slider">
+    <Style Selector="Slider:horizontal">
       <Setter Property="Background" Value="{StaticResource Rail}"/>
       <Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/>
       <Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="10"/>

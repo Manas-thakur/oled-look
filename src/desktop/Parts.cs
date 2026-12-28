@@ -49,8 +49,8 @@ namespace OledLook
 
         public void Show(Profile p) { look = p.Clone(); InvalidateVisual(); }
 
-        static FormattedText Label(string s, IBrush b, double size, FontWeight w) =>
-            new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(FontFamily.Default, FontStyle.Normal, w), size, b);
+        FormattedText Label(string s, IBrush b, double size, FontWeight w) =>
+            new(s, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(GetValue(Avalonia.Controls.Documents.TextElement.FontFamilyProperty), FontStyle.Normal, w), size, b);
 
         public override void Render(DrawingContext d)
         {

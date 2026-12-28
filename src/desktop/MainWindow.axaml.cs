@@ -130,6 +130,7 @@ namespace OledLook
             ProfileList.SelectionChanged += (_, _) => { if (!loading && ProfileList.SelectedItem is ListBoxItem i) Pick((Profile)i.Tag); };
             // Clicking the profile that is already selected still leaves the other pages.
             ProfileList.AddHandler(PointerReleasedEvent, (_, _) => { if (ProfileList.SelectedItem != null) GoTo(ProfilePage); }, RoutingStrategies.Tunnel);
+            ProfileList.AddHandler(KeyDownEvent, (_, e) => { if (e.Key is Key.Enter or Key.Space) GoTo(ProfilePage); }, RoutingStrategies.Tunnel);
             foreach (TuneRow r in new[] { contrast, depth, dim, saturation, warmth, level }) r.Changed += Edited;
             NavAutomation.IsCheckedChanged += (_, _) => { if (NavAutomation.IsChecked == true) GoTo(AutomationPage); };
             NavSettings.IsCheckedChanged += (_, _) => { if (NavSettings.IsChecked == true) GoTo(SettingsPage); };

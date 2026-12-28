@@ -67,7 +67,7 @@ try {
   Shoot 'automation'
   Switch-El 'Schedule'; Switch-El 'Apps and games'
 
-  Select-El 'OLED look'; $look = [U]::Ramp(); Shoot 'profile'
+  Select-El 'Dark games'; Select-El 'OLED look'; $look = [U]::Ramp(); Shoot 'profile'
   Switch-El 'Off and on'; Check 'off is saved' ((Read-Saved).Off)
   if ($curve) { Check 'off shows the original curve' (Same $start ([U]::Ramp())) }
   Shoot 'off'
