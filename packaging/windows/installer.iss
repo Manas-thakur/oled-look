@@ -34,5 +34,9 @@ Name: "{userprograms}\OLED Look"; Filename: "{app}\OledLook.exe"; Comment: "Disp
 ; Written by the app's own "Start with Windows" switch; only removed here.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "OledLook"; ValueType: none; Flags: uninsdeletevalue
 
+[UninstallDelete]
+; Left behind for a moment when the app updates itself.
+Type: files; Name: "{app}\OledLook.exe.old"
+
 [Run]
 Filename: "{app}\OledLook.exe"; Description: "Open OLED Look"; Flags: nowait postinstall skipifsilent

@@ -88,6 +88,7 @@ namespace OledLook
         public bool Off { get; set; }
         public bool Fade { get; set; }
         public bool Shortcuts { get; set; }
+        public bool AutoUpdate { get; set; }
         public bool ScheduleOn { get; set; }
         public List<ScheduleEntry> Schedule { get; set; }
         public bool AppsOn { get; set; }
@@ -100,6 +101,7 @@ namespace OledLook
             Apps = new List<AppRule>();
             Fade = true;
             Shortcuts = true;
+            AutoUpdate = true;
         }
 
         public Profile Original { get { return Profiles[0]; } }

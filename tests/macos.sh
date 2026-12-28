@@ -50,4 +50,20 @@ plutil -lint ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist
 echo "--- quit restores the display"
 "$app" --quit
 curve $start
+echo "--- updating itself"
+python3 tests/release.py 8765 dist/*.dmg & server=$!
+trap '"$app" --quit || true; kill $server' EXIT
+sleep 1
+folder="/Applications/OLED Look.app"; before=$(stat -f %i "$folder")
+if OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json "$app" --update; then fail "a wrong checksum is refused"; fi
+[ "$(stat -f %i "$folder")" = "$before" ] || fail "a wrong checksum changes nothing"; pass "a wrong checksum changes nothing"
+open "$folder" --args --profile 1; sleep 4
+old=$(pgrep -x OledLook)
+OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json "$app" --update | tee shots/update.txt
+grep -q "Version 99.0.0 is installed" shots/update.txt && grep -q Restarted shots/update.txt || fail "update installed"
+[ "$(stat -f %i "$folder")" != "$before" ] || fail "app replaced"; codesign --verify --deep --strict "$folder"; pass "update installed"
+sleep 8; new=$(pgrep -x OledLook) || fail "new version is running"
+[ "$new" != "$old" ] || fail "new version took over"; pass "new version took over"
+[ ! -e "/Applications/.oled-look-old" ] || fail "old version cleaned up"; pass "old version cleaned up"
+"$app" --quit; curve $start
 echo "ALL MACOS CHECKS PASSED"

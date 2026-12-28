@@ -21,6 +21,7 @@ namespace OledLook
             + "  oled-look --profile NAME     switch to a profile (name or number)\n"
             + "  oled-look --on | --off | --toggle\n"
             + "  oled-look --list             list your profiles\n"
+            + "  oled-look --update           install the latest version\n"
             + "  oled-look --quit             restore the display and quit\n"
             + "  oled-look --start-at-login on|off\n"
             + "  oled-look --self-test        check what works on this computer\n"
@@ -29,6 +30,8 @@ namespace OledLook
         public static string Dir, StartProfile;
         public static bool StartHidden, StartOn;
         public static Socket Listener;
+
+        public static Updater NewUpdater() => new(Assembly.GetExecutingAssembly().GetName().Version, DesktopUpdate.FileFor, DesktopUpdate.Install);
 
         [STAThread]
         public static int Main(string[] args)
@@ -43,6 +46,19 @@ namespace OledLook
                 case "": break;
                 case "--tray": StartHidden = true; request = "ping"; break;
                 case "--quit": request = "quit"; break;
+                case "--after-update":
+                    // The version being replaced needs a moment to put the display back and close.
+                    for (int i = 0; i < 200 && Ask("ping") != null; i++) Thread.Sleep(100);
+                    StartHidden = args.Contains("--tray");
+                    request = StartHidden ? "ping" : "show";
+                    break;
+                case "--update":
+                    Updater u = NewUpdater();
+                    string result = u.Check();
+                    Console.WriteLine(result);
+                    if (u.Available != null) Console.WriteLine("Get it from " + Updater.Page);
+                    if (u.Installed != null && Ask("restart") == "ok") Console.WriteLine("Restarted OLED Look with it.");
+                    return result.StartsWith("Couldn't") ? 1 : 0;
                 case "--on": case "--off": case "--toggle": StartHidden = StartOn = true; request = first.Substring(2); break;
                 case "--profile":
                     if (args.Length != 2) { Console.Error.WriteLine("Say which profile, for example: oled-look --profile \"Movie night\""); return 2; }
@@ -81,6 +97,7 @@ namespace OledLook
                 Console.Error.WriteLine("There's no profile called " + StartProfile + ".");
                 return 1;
             }
+            DesktopUpdate.CleanUp();
             File.Delete(SocketPath);
             Listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             Listener.Bind(new UnixDomainSocketEndPoint(SocketPath));

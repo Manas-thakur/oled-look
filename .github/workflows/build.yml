@@ -87,6 +87,8 @@ jobs:
           .\EngineTest.exe
       - name: Drive the window
         run: .\tests\windows.ps1
+      - name: Update from one version to another
+        run: .\tests\update.ps1
       - name: Build the installer and portable zip
         run: |
           $v = (Get-Content VERSION -Raw).Trim()

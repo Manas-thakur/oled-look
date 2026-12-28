@@ -22,6 +22,7 @@ Download the file for your system from the [latest release](https://github.com/M
 - **The preview** is one picture with near-black detail, a bright sun and strong color, next to the profile's tone curve. *Hold to compare* shows your original colors.
 - **Automation** switches profiles at set times, or while a chosen app or game is in front.
 - **Ctrl + Alt + Shift + 1 to 9** (Control + Option + Shift on a Mac) switches profile from any app. 0 turns OLED Look off and on.
+- **Updates** install themselves. OLED Look asks GitHub for the latest version once a day, checks the download, and switches over when you lock your PC (Windows) or next start the app. You can turn this off, or check yourself, in Settings. The `.deb` and `.rpm` only tell you about a new version, because your package manager owns them.
 - **Settings** has start at sign-in, fading, shortcuts, and export and import. Exported profiles work on every system.
 - **Closing the window** keeps your profile on. *Quit and restore display* puts everything back.
 - On macOS and Linux, `oled-look --profile "Movie night"` switches from a script or a custom shortcut. `--on`, `--off` and `--toggle` work too, and `oled-look --help` lists the rest. On a Mac the command is `/Applications/OLED\ Look.app/Contents/MacOS/OledLook`.
@@ -63,7 +64,7 @@ Profiles are stored in `%USERPROFILE%\oled-look`, `~/Library/Application Support
 | `src/windows` | Windows app. `build.ps1` builds it with the compiler that ships with Windows, and `install.ps1` installs it |
 | `src/desktop` | macOS and Linux app (.NET 10, Avalonia) |
 | `packaging` | Installer scripts for each system |
-| `tests` | `CoreTest.cs` for the shared rules, `windows.ps1` for the Windows window, `EngineTest.cs` for a real Windows display, `linux.sh` and `macos.sh` for installed packages |
+| `tests` | `CoreTest.cs` for the shared rules, `windows.ps1` for the Windows window, `update.ps1` for updating it, `EngineTest.cs` for a real Windows display, `linux.sh` and `macos.sh` for installed packages |
 | `design.md` | Colors, type and layout rules for both windows |
 
 GitHub Actions builds, installs and tests every package on each push. To release, update `VERSION` and `docs/release-notes.md` and push to `main`. If every check passes, the release is tagged and published automatically.

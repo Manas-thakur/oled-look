@@ -385,7 +385,7 @@ namespace OledLook
     static class Shell
     {
         // Returns what the program printed, or null if it failed or isn't installed.
-        public static string Run(string program, IEnumerable<string> args)
+        public static string Run(string program, IEnumerable<string> args, int timeout = 3000)
         {
             ProcessStartInfo info = new(program) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
             foreach (string a in args) info.ArgumentList.Add(a);
@@ -394,7 +394,7 @@ namespace OledLook
                 using Process p = Process.Start(info);
                 var output = p.StandardOutput.ReadToEndAsync();
                 var errors = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(3000)) { p.Kill(); return null; }
+                if (!p.WaitForExit(timeout)) { p.Kill(); return null; }
                 p.WaitForExit();
                 return p.ExitCode == 0 ? output.Result : null;
             }

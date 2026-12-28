@@ -1,4 +1,13 @@
-A new look for OLED Look, and profiles that switch by themselves.
+OLED Look now keeps itself up to date.
+
+## New in 1.3.0
+
+- **Automatic updates.** OLED Look looks for a new version on GitHub once a day, checks the download against its checksum and installs it quietly. On Windows it switches over when you lock your PC or restart the app. On macOS and Linux it switches the next time the app starts.
+- **In Settings** you can turn this off, or choose *Check for updates*.
+- **The `.deb` and `.rpm`** only tell you when there is a new version, because your package manager installs those. The `.tar.gz` updates itself.
+- On macOS and Linux there is a new `--update` command.
+
+You need to install this version yourself. After that, updates are automatic.
 
 ## New in 1.2.0
 

@@ -33,11 +33,12 @@ namespace OledLook
         readonly DisplayBackend display;
         readonly BrightnessControl brightness = new(ScreenBrightness.Read, ScreenBrightness.Write);
         readonly bool hasBrightness = ScreenBrightness.Read().HasValue, hasKeys, hasApps;
-        readonly DispatcherTimer applyTimer, saveTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer;
+        readonly DispatcherTimer applyTimer, saveTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer, updateTimer;
         readonly Stopwatch fadeClock = new();
         readonly TrayIcon tray;
         readonly NativeMenu menu = new();
         readonly CurveView curve = new();
+        readonly Updater updater = Program.NewUpdater();
         readonly byte[] thumbBase = Scene.Render(ThumbW, ThumbH);
         readonly TuneRow contrast, depth, dim, saturation, warmth, level;
 
@@ -84,6 +85,9 @@ namespace OledLook
             watchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
             watchTimer.Tick += (_, _) => { if (!comparing && !fadeTimer.IsEnabled && display.WasReset()) Show(Target()); };
 
+            updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };   // soon after starting, then daily
+            updateTimer.Tick += (_, _) => { updateTimer.Interval = TimeSpan.FromDays(1); if (settings.AutoUpdate) CheckForUpdate(false); };
+
             KeysText.Text = OperatingSystem.IsMacOS() ? "Control + Option + Shift + 1 to 9 picks a profile from any app. 0 turns OLED Look off and on."
                 : hasKeys ? "Ctrl + Alt + Shift + 1 to 9 picks a profile from any app. 0 turns OLED Look off and on."
                 : "On Wayland, add a shortcut in your desktop's keyboard settings that runs: oled-look --profile 1";
@@ -100,6 +104,8 @@ namespace OledLook
             FadeSwitch.IsEnabled = display.CanFade;
             KeysSwitch.IsChecked = settings.Shortcuts && hasKeys;
             KeysSwitch.IsEnabled = hasKeys;
+            UpdateSwitch.IsChecked = settings.AutoUpdate;
+            if (OperatingSystem.IsLinux() && DesktopUpdate.FileFor("0.0.0") == null) UpdateText.Text = "Tells you when there is a new version on GitHub. Your package manager installs it.";
             WireEvents();
             SetKeys(settings.Shortcuts);
             RefreshAutomation();
@@ -114,6 +120,7 @@ namespace OledLook
             RunPilot();
             pilotTimer.Start();
             watchTimer.Start();
+            updateTimer.Start();
         }
 
         static DispatcherTimer Timer(int ms, Action act)
@@ -151,7 +158,14 @@ namespace OledLook
             Toggled(KeysSwitch, on => { settings.Shortcuts = on; SetKeys(on); Save(); });
             ExportButton.Click += (_, _) => Export(settings.Profiles, "OLED Look profiles");
             ImportButton.Click += (_, _) => Import();
-            ReleasesButton.Click += (_, _) => _ = Launcher.LaunchUriAsync(new Uri("https://github.com/Manas-thakur/oled-look/releases/latest"));
+            Toggled(UpdateSwitch, on => { settings.AutoUpdate = on; Save(); if (on) CheckForUpdate(false); });
+            UpdateButton.Click += (_, _) =>
+            {
+                if (updater.Installed != null) Restart(true);
+                else if (updater.Available != null) _ = Launcher.LaunchUriAsync(new Uri(Updater.Page));
+                else CheckForUpdate(true);
+            };
+            ReleasesButton.Click += (_, _) => _ = Launcher.LaunchUriAsync(new Uri(Updater.Page));
             QuitButton.Click += (_, _) => Quit();
 
             Toggled(ScheduleSwitch, on =>
@@ -206,6 +220,7 @@ namespace OledLook
                 case "ping": return "ok";
                 case "show": Open(); return "ok";
                 case "on": if (settings.Off) SetOff(false); return display.Unsupported ?? "ok";
+                case "restart": Dispatcher.UIThread.Post(() => Restart(IsVisible)); return "ok";
                 case "off": if (!settings.Off) SetOff(true); return "ok";
                 case "toggle": SetOff(!settings.Off); return display.Unsupported ?? "ok";
             }
@@ -488,6 +503,12 @@ namespace OledLook
             NativeMenuItem open = new("Open OLED Look"), quit = new("Quit and restore display");
             open.Click += (_, _) => Open();
             quit.Click += (_, _) => Quit();
+            if (updater.Installed != null)
+            {
+                NativeMenuItem restart = new("Restart to finish updating");
+                restart.Click += (_, _) => Restart(false);
+                menu.Items.Add(restart);
+            }
             menu.Items.Add(open);
             menu.Items.Add(quit);
             loading = false;
@@ -533,6 +554,27 @@ namespace OledLook
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Notify("Couldn't open the file: " + e.Message); }
         }
 
+        // Asked for by the user, it always answers. Otherwise it only speaks up when there is a new version.
+        async void CheckForUpdate(bool asked)
+        {
+            UpdateButton.IsEnabled = false;
+            if (asked) Notify("Checking for a new version.");
+            string installed = updater.Installed, available = updater.Available;
+            string result = await Task.Run(updater.Check);
+            if (cleaned) return;
+            UpdateButton.IsEnabled = true;
+            UpdateButton.Content = updater.Installed != null ? "Restart to update" : updater.Available != null ? "Get the new version" : "Check for updates";
+            bool news = updater.Installed != installed || updater.Available != available;
+            if (asked || news) Notify(result);
+            if (news) RefreshLists();
+        }
+
+        void Restart(bool show)
+        {
+            DesktopUpdate.Restart(show);
+            Quit();
+        }
+
         public void Quit()
         {
             CleanUp();
@@ -546,7 +588,7 @@ namespace OledLook
             Rename();
             Save();
             cleaned = true;
-            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer }) t.Stop();
+            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer, updateTimer }) t.Stop();
             SetKeys(false);
             display.Restore();
             brightness.Request(null);

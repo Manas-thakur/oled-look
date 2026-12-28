@@ -42,7 +42,14 @@ namespace OledLook
             using (Mutex mutex = new Mutex(true, "Local\\OledLook.Running" + id, out first))
             using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\OledLook.Show" + id))
             {
+                // After an update, the version being replaced needs a moment to put the display back and close.
+                if (!first && args.Contains("--after-update"))
+                {
+                    try { first = mutex.WaitOne(20000); }
+                    catch (AbandonedMutexException) { first = true; }
+                }
                 if (!first) { show.Set(); return; }
+                WindowsUpdate.CleanUp();
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
                 try
@@ -68,7 +75,6 @@ namespace OledLook
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string RunName = "OledLook";
-        const string Releases = "https://github.com/Manas-thakur/oled-look/releases/latest";
         const double FadeMs = 280;
 
         readonly Application app;
@@ -79,7 +85,8 @@ namespace OledLook
         readonly Settings settings;
         readonly AutoPilot pilot = new AutoPilot();
         readonly WF.NotifyIcon tray;
-        readonly DispatcherTimer applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer;
+        readonly Updater updater = new Updater(Assembly.GetExecutingAssembly().GetName().Version, WindowsUpdate.FileFor, WindowsUpdate.Install);
+        readonly DispatcherTimer applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, updateTimer;
         readonly Stopwatch fadeClock = new Stopwatch();
         readonly IntPtr handle;
         readonly CurveView curve = new CurveView();
@@ -152,6 +159,9 @@ namespace OledLook
             pilotTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             pilotTimer.Tick += delegate { RunPilot(); };
 
+            updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };   // soon after starting, then daily
+            updateTimer.Tick += delegate { updateTimer.Interval = TimeSpan.FromDays(1); if (settings.AutoUpdate) CheckForUpdate(false); };
+
             handle = new WindowInteropHelper(win).EnsureHandle();
             int dark = 1, caption = 0x130D0C, line = 0x130D0C;   // the Side color, as BGR
             DwmSetWindowAttribute(handle, 20, ref dark, 4);
@@ -168,6 +178,7 @@ namespace OledLook
             Get<CheckBox>("StartupSwitch").IsChecked = StartupEnabled();
             Get<CheckBox>("FadeSwitch").IsChecked = settings.Fade;
             Get<CheckBox>("KeysSwitch").IsChecked = settings.Shortcuts;
+            Get<CheckBox>("UpdateSwitch").IsChecked = settings.AutoUpdate;
             Get<TextBlock>("VersionText").Text = "OLED Look " + Assembly.GetExecutingAssembly().GetName().Version.ToString(3) + ". Free and open source under the MIT license.";
             WireEvents();
             SetKeys(settings.Shortcuts);
@@ -175,6 +186,7 @@ namespace OledLook
             Open(settings.Current, false);
             RunPilot();
             pilotTimer.Start();
+            updateTimer.Start();
             // Graphics drivers can reset the curve shortly after sign-in.
             reapplyTimer.Start();
         }
@@ -203,7 +215,9 @@ namespace OledLook
             Toggled(Get<CheckBox>("KeysSwitch"), delegate(bool on) { settings.Shortcuts = on; SetKeys(on); Save(); });
             Get<Button>("ExportButton").Click += delegate { Export(settings.Profiles, "OLED Look profiles"); };
             Get<Button>("ImportButton").Click += delegate { Import(); };
-            Get<Button>("ReleasesButton").Click += delegate { Process.Start(Releases); };
+            Toggled(Get<CheckBox>("UpdateSwitch"), delegate(bool on) { settings.AutoUpdate = on; Save(); if (on) CheckForUpdate(false); });
+            Get<Button>("UpdateButton").Click += delegate { if (updater.Installed != null) Restart(true); else CheckForUpdate(true); };
+            Get<Button>("ReleasesButton").Click += delegate { Process.Start(Updater.Page); };
             Get<Button>("QuitButton").Click += delegate { Quit(); };
 
             Toggled(Get<CheckBox>("ScheduleSwitch"), delegate(bool on)
@@ -249,7 +263,12 @@ namespace OledLook
             // Sleep, unlock and display changes can wipe the curve.
             SystemEvents.PowerModeChanged += delegate(object o, PowerModeChangedEventArgs e) { if (e.Mode == PowerModes.Resume) ReapplySoon(); };
             SystemEvents.DisplaySettingsChanged += delegate { ReapplySoon(); };
-            SystemEvents.SessionSwitch += delegate(object o, SessionSwitchEventArgs e) { if (e.Reason == SessionSwitchReason.SessionUnlock) ReapplySoon(); };
+            SystemEvents.SessionSwitch += delegate(object o, SessionSwitchEventArgs e)
+            {
+                if (e.Reason == SessionSwitchReason.SessionUnlock) ReapplySoon();
+                // Nobody is looking at a locked screen, so it's a good time to move to a new version.
+                if (e.Reason == SessionSwitchReason.SessionLock) app.Dispatcher.BeginInvoke(new Action(delegate { if (updater.Installed != null && settings.AutoUpdate) Restart(win.IsVisible); }));
+            };
             app.SessionEnding += delegate { Save(); quitting = true; };
         }
 
@@ -548,6 +567,7 @@ namespace OledLook
                 menu.Items.Add(m);
             }
             menu.Items.Add(new WF.ToolStripSeparator());
+            if (updater.Installed != null) menu.Items.Add("Restart to finish updating", null, delegate { Restart(false); });
             menu.Items.Add("Open OLED Look", null, delegate { ShowWindow(); });
             menu.Items.Add("Quit and restore display", null, delegate { Quit(); });
             loading = false;
@@ -587,12 +607,38 @@ namespace OledLook
             catch (UnauthorizedAccessException e) { Notify("Couldn't open the file: " + e.Message); }
         }
 
+        // Asked for by the user, it always answers. Otherwise it only speaks up when there is a new version.
+        void CheckForUpdate(bool asked)
+        {
+            Button b = Get<Button>("UpdateButton");
+            b.IsEnabled = false;
+            if (asked) Notify("Checking for a new version.");
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string before = updater.Installed, result = updater.Check();
+                win.Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    if (quitting) return;
+                    b.IsEnabled = true;
+                    b.Content = updater.Installed != null ? "Restart to update" : "Check for updates";
+                    if (asked || updater.Installed != before) Notify(result);
+                    if (updater.Installed != before) RefreshLists();
+                }));
+            });
+        }
+
+        void Restart(bool show)
+        {
+            Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--after-update" + (show ? "" : " --tray")) { UseShellExecute = false });
+            Quit();
+        }
+
         void Quit()
         {
             Rename();
             Save();
             quitting = true;
-            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer }) t.Stop();
+            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, updateTimer }) t.Stop();
             SetKeys(false);
             engine.Restore();
             brightness.Request(null);

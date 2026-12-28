@@ -99,6 +99,29 @@ grep '^Exec="/usr/lib/oled-look/OledLook" --tray$' "$HOME/.config/autostart/oled
 oled-look --start-at-login off
 [ ! -e "$HOME/.config/autostart/oled-look.desktop" ] || fail "sign-in entry added and removed"; pass "sign-in entry added and removed"
 
+echo "--- updating itself"
+python3 tests/release.py 8765 dist/*linux-*.tar.gz & server=$!
+sleep 1
+tar -xzf dist/*linux-*.tar.gz -C "$HOME"; "$HOME"/oled-look-*/install.sh > /dev/null
+own=$HOME/.local/share/oled-look-app; before=$(stat -c %i "$own")
+export OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json
+if "$own/OledLook" --update; then fail "a wrong checksum is refused"; fi
+[ "$(stat -c %i "$own")" = "$before" ] || fail "a wrong checksum changes nothing"; pass "a wrong checksum changes nothing"
+export OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json
+"$own/OledLook" --profile 1 >> shots/app.log 2>&1 & app=$!
+curve 0.076 0.076
+"$own/OledLook" --update | tee shots/update.txt
+grep -q "Version 99.0.0 is installed" shots/update.txt && grep -q Restarted shots/update.txt || fail "update installed"
+[ "$(stat -c %i "$own")" != "$before" ] || fail "app folder replaced"; pass "update installed"
+for _ in $(seq 50); do kill -0 "$app" 2> /dev/null || break; sleep 0.2; done
+if kill -0 "$app" 2> /dev/null; then fail "old version closed"; fi; pass "old version closed"
+sleep 3; "$own/OledLook" --profile Reading; curve 0.102 0.081; pass "new version is running"
+[ ! -e "$HOME/.local/share/.oled-look-old" ] || fail "old version cleaned up"; pass "old version cleaned up"
+"$own/OledLook" --quit; curve 0.102 0.102
+oled-look --update | tee shots/update.txt
+grep -q "Version 99.0.0 is available" shots/update.txt || fail "system packages only get told"; pass "system packages only get told"
+unset OLEDLOOK_UPDATES; kill $server
+
 echo "--- GNOME Wayland calls, against a stand-in service"
 dbus-run-session -- bash -c 'python3 tests/mutter_mock.py & sleep 2; WAYLAND_DISPLAY=stand-in oled-look --self-test; r=$?; kill %1; exit $r'
 

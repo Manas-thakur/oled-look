@@ -359,12 +359,16 @@
               <CheckBox x:Name="KeysSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Keyboard shortcuts"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Keyboard shortcuts"/><TextBlock x:Name="KeysText" Style="{StaticResource Caption}" Text="Ctrl + Alt + Shift + 1 to 9 picks a profile from any app. 0 turns OLED Look off and on."/></StackPanel>
             </DockPanel>
+            <DockPanel Margin="0,20,0,0">
+              <CheckBox x:Name="UpdateSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Update automatically"/>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock Style="{StaticResource Caption}" Text="Looks for new versions on GitHub once a day. They switch over when you lock your PC or restart the app."/></StackPanel>
+            </DockPanel>
             <TextBlock Text="Back up and share" Style="{StaticResource Section}" Margin="0,36,0,0"/>
             <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,12" Text="Profiles save to a small file that works on Windows, macOS and Linux."/>
             <StackPanel Orientation="Horizontal"><Button x:Name="ExportButton" Content="Export all profiles"/><Button x:Name="ImportButton" Content="Import profiles" Margin="10,0,0,0"/></StackPanel>
             <TextBlock Text="About" Style="{StaticResource Section}" Margin="0,36,0,0"/>
             <TextBlock x:Name="VersionText" Style="{StaticResource Caption}" Margin="0,2,0,12"/>
-            <StackPanel Orientation="Horizontal"><Button x:Name="ReleasesButton" Content="See the latest version"/><Button x:Name="QuitButton" Content="Quit and restore display" Margin="10,0,0,0"/></StackPanel>
+            <StackPanel Orientation="Horizontal"><Button x:Name="UpdateButton" Content="Check for updates"/><Button x:Name="ReleasesButton" Content="What's new" Margin="10,0,0,0"/><Button x:Name="QuitButton" Content="Quit and restore display" Margin="10,0,0,0"/></StackPanel>
           </StackPanel>
         </ScrollViewer>
       </Grid>
