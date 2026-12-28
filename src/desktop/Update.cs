@@ -88,7 +88,7 @@ namespace OledLook
         public static string Start(bool show)
         {
             string[] args = show ? new[] { "--after-update" } : new[] { "--after-update", "--tray" };
-            // macOS stops what an app started when the app closes, so "open" has to finish first.
+            // Waits for "open", so this version only closes if the new one could be started.
             if (OperatingSystem.IsMacOS()) return Shell.Run("open", new[] { "-n", Folder, "--args" }.Concat(args), 20000) == null ? "macOS didn't open the new version." : null;
             try
             {

@@ -50,6 +50,8 @@ plutil -lint ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist
 echo "--- quit restores the display"
 "$app" --quit
 curve $start
+gone() { for _ in $(seq 25); do pgrep -x OledLook > /dev/null || return 0; sleep 0.2; done; return 1; }
+gone || fail "the app really closes"; pass "the app really closes"
 echo "--- updating itself"
 python3 tests/release.py 8765 dist/*.dmg & server=$!
 trap '"$app" --quit || true; kill $server' EXIT
@@ -59,16 +61,13 @@ OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json "$app" --update | tee shots/upda
 grep -q "match its checksum" shots/update.txt || fail "a wrong checksum is refused"
 [ "$(stat -f %i "$folder")" = "$before" ] || fail "a wrong checksum changes nothing"; pass "a wrong checksum changes nothing"
 open "$folder" --args --profile 1; sleep 4
-old=$(pgrep -x OledLook)
+old=$(pgrep -x OledLook) || fail "the old version is running"
 OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json "$app" --update | tee shots/update.txt
 grep -q "Version 99.0.0 is installed" shots/update.txt && grep -q Restarted shots/update.txt || fail "update installed"
 [ "$(stat -f %i "$folder")" != "$before" ] || fail "app replaced"; codesign --verify --deep --strict "$folder"; pass "update installed"
-sleep 8; new=$(pgrep -x OledLook) || {
-  echo "old was $old. Trying by hand:"; "$app" --after-update --tray & sleep 5; pgrep -lx OledLook || true
-  log show --last 1m --predicate 'eventMessage CONTAINS "OledLook" OR eventMessage CONTAINS "oled-look"' --style compact | grep -iE "error|fail|deny|kill|exit|launch" | tail -40
-  fail "new version is running"
-}
+new=; for _ in $(seq 60); do new=$(pgrep -x OledLook || true); [ -n "$new" ] && [ "$new" != "$old" ] && break; sleep 0.5; done
+[[ "$new" =~ ^[0-9]+$ ]] || fail "one version is running, got: $new"
 [ "$new" != "$old" ] || fail "new version took over"; pass "new version took over"
 [ ! -e "/Applications/.oled-look-old" ] || fail "old version cleaned up"; pass "old version cleaned up"
-"$app" --quit; curve $start
+"$app" --quit; curve $start; gone || fail "the new version closes"; pass "the new version closes"
 echo "ALL MACOS CHECKS PASSED"

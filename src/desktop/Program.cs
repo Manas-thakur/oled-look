@@ -30,6 +30,8 @@ namespace OledLook
         public static string Dir, StartProfile;
         public static bool StartHidden, StartOn;
         public static Socket Listener;
+        static Thread listening;
+        static volatile bool stopping;
 
         public static Updater NewUpdater() => new(Assembly.GetExecutingAssembly().GetName().Version, DesktopUpdate.FileFor, DesktopUpdate.Install);
 
@@ -137,13 +139,14 @@ namespace OledLook
 
         public static void Listen(Func<string, string> handle, Action quit)
         {
-            Thread t = new(() =>
+            listening = new(() =>
             {
                 while (true)
                 {
                     try
                     {
                         using Socket c = Listener.Accept();
+                        if (stopping) return;
                         c.ReceiveTimeout = 2000;
                         using NetworkStream n = new(c);
                         using StreamReader r = new(n);
@@ -159,11 +162,24 @@ namespace OledLook
                     catch (ObjectDisposedException) { return; }
                 }
             });
-            t.IsBackground = true;
-            t.Start();
+            listening.IsBackground = true;
+            listening.Start();
         }
 
-        public static void StopListening() { Listener.Dispose(); File.Delete(SocketPath); }
+        // On macOS, closing the socket hangs while the other thread waits for a connection, so give it one first.
+        public static void StopListening()
+        {
+            stopping = true;
+            try
+            {
+                using Socket c = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                c.Connect(new UnixDomainSocketEndPoint(SocketPath));
+            }
+            catch (SocketException) { }
+            listening?.Join(2000);
+            Listener.Dispose();
+            File.Delete(SocketPath);
+        }
     }
 
     public class App : Application

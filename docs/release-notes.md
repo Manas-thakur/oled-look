@@ -6,6 +6,7 @@ OLED Look now keeps itself up to date.
 - **In Settings** you can turn this off, or choose *Check for updates*.
 - **The `.deb` and `.rpm`** only tell you when there is a new version, because your package manager installs those. The `.tar.gz` updates itself.
 - On macOS and Linux there is a new `--update` command.
+- **Fixed on macOS:** after *Quit*, OLED Look could stay stuck in the background, and then not open again.
 
 You need to install this version yourself. After that, updates are automatic.
 
