@@ -9,9 +9,12 @@ unset WAYLAND_DISPLAY XDG_CONFIG_HOME
 curve() { python3 tests/curve.py "$@"; }
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; exit 1; }
-Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
-sleep 1
+# -noreset: otherwise the virtual screen forgets its curve whenever its last program closes.
+Xvfb :99 -screen 0 1280x900x24 -noreset > /dev/null 2>&1 &
+for _ in $(seq 50); do xrandr > /dev/null 2>&1 && break; sleep 0.2; done
+xrandr > /dev/null
 openbox > /dev/null 2>&1 &
+sleep 1
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 echo "--- version and self-test"
