@@ -87,7 +87,7 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
           & $iscc /Qp "/DVersion=$v" packaging\windows\installer.iss
           if ($LASTEXITCODE) { exit 1 }
-          Compress-Archive OledLook.exe "dist\OLED-Look-$v-windows-portable.zip"
+          Compress-Archive OledLook.exe, LICENSE "dist\OLED-Look-$v-windows-portable.zip"
           Get-ChildItem dist
       - name: Install, start, and uninstall
         run: |

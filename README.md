@@ -58,3 +58,7 @@ Profiles are stored in `%USERPROFILE%\oled-look`, `~/Library/Application Support
 | `tests` | `EngineTest.cs` for a real Windows display, `linux.sh` and `macos.sh` for installed packages |
 
 GitHub Actions builds, installs and tests every package on each push. To release, update `VERSION` and `docs/release-notes.md` and push to `main`. If every check passes, the release is tagged and published automatically.
+
+## License
+
+[MIT](LICENSE)

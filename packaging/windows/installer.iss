@@ -25,6 +25,7 @@ OutputBaseFilename=OLED-Look-{#Version}-windows-setup
 
 [Files]
 Source: "..\..\OledLook.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 Name: "{userprograms}\OLED Look"; Filename: "{app}\OledLook.exe"; Comment: "Display profiles with deeper blacks and richer color"

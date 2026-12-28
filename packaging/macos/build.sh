@@ -18,6 +18,7 @@ for s in 16 32 128 256 512; do
   sips -z $s $s assets/icon.png --out "$work/icon.iconset/icon_${s}x$s.png" > /dev/null
   sips -z $((s * 2)) $((s * 2)) assets/icon.png --out "$work/icon.iconset/icon_${s}x$s@2x.png" > /dev/null
 done
+cp LICENSE "$app/Contents/Resources/"
 iconutil -c icns "$work/icon.iconset" -o "$app/Contents/Resources/icon.icns"
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

@@ -22,6 +22,7 @@ cp -r "$work/app" "$root/usr/lib/oled-look"
 ln -s ../lib/oled-look/OledLook "$root/usr/bin/oled-look"
 install -Dm644 packaging/linux/oled-look.desktop "$root/usr/share/applications/oled-look.desktop"
 install -Dm644 assets/icon-256.png "$root/usr/share/icons/hicolor/256x256/apps/oled-look.png"
+install -Dm644 LICENSE "$root/usr/share/doc/oled-look/copyright"
 
 # .deb
 cp -r "$root" "$work/deb"
@@ -51,7 +52,7 @@ Name: oled-look
 Version: $version
 Release: 1
 Summary: Display profiles with deeper blacks and richer color
-License: Proprietary
+License: MIT
 URL: https://github.com/Manas-thakur/oled-look
 AutoReqProv: no
 Requires: glibc, libgcc, libstdc++, libX11, libXrandr, libXcursor, libXi, libXext, libICE, libSM, fontconfig
@@ -66,6 +67,7 @@ cp -a $root/. %{buildroot}/
 /usr/bin/oled-look
 /usr/share/applications/oled-look.desktop
 /usr/share/icons/hicolor/256x256/apps/oled-look.png
+/usr/share/doc/oled-look
 EOF
 rpmbuild -bb --quiet --target "$rpm" --define "_topdir $work/rpm" --define "_rpmdir $PWD/dist" \
   --define "_rpmfilename oled-look-$version.$rpm.rpm" "$work/oled-look.spec"
@@ -74,7 +76,7 @@ rpmbuild -bb --quiet --target "$rpm" --define "_topdir $work/rpm" --define "_rpm
 tar=$work/oled-look-$version
 mkdir "$tar"
 cp -r "$work/app" "$tar/app"
-cp packaging/linux/oled-look.desktop assets/icon-256.png "$tar/"
+cp packaging/linux/oled-look.desktop assets/icon-256.png LICENSE "$tar/"
 install -m755 packaging/linux/install.sh "$tar/install.sh"
 tar -C "$work" --owner=0 --group=0 -czf "dist/oled-look-$version-linux-$arch.tar.gz" "oled-look-$version"
 ls -l dist
