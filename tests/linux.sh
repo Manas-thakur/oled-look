@@ -101,11 +101,12 @@ oled-look --start-at-login off
 
 echo "--- updating itself"
 python3 tests/release.py 8765 dist/*linux-*.tar.gz & server=$!
-sleep 1
+for _ in $(seq 50); do curl -sf http://127.0.0.1:8765/good.json > /dev/null && break; sleep 0.2; done
 tar -xzf dist/*linux-*.tar.gz -C "$HOME"; "$HOME"/oled-look-*/install.sh > /dev/null
 own=$HOME/.local/share/oled-look-app; before=$(stat -c %i "$own")
 export OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json
-if "$own/OledLook" --update; then fail "a wrong checksum is refused"; fi
+"$own/OledLook" --update | tee shots/update.txt || true
+grep -q "match its checksum" shots/update.txt || fail "a wrong checksum is refused"
 [ "$(stat -c %i "$own")" = "$before" ] || fail "a wrong checksum changes nothing"; pass "a wrong checksum changes nothing"
 export OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json
 "$own/OledLook" --profile 1 >> shots/app.log 2>&1 & app=$!

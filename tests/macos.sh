@@ -53,16 +53,21 @@ curve $start
 echo "--- updating itself"
 python3 tests/release.py 8765 dist/*.dmg & server=$!
 trap '"$app" --quit || true; kill $server' EXIT
-sleep 1
+for _ in $(seq 50); do curl -sf http://127.0.0.1:8765/good.json > /dev/null && break; sleep 0.2; done
 folder="/Applications/OLED Look.app"; before=$(stat -f %i "$folder")
-if OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json "$app" --update; then fail "a wrong checksum is refused"; fi
+OLEDLOOK_UPDATES=http://127.0.0.1:8765/bad.json "$app" --update | tee shots/update.txt || true
+grep -q "match its checksum" shots/update.txt || fail "a wrong checksum is refused"
 [ "$(stat -f %i "$folder")" = "$before" ] || fail "a wrong checksum changes nothing"; pass "a wrong checksum changes nothing"
 open "$folder" --args --profile 1; sleep 4
 old=$(pgrep -x OledLook)
 OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json "$app" --update | tee shots/update.txt
 grep -q "Version 99.0.0 is installed" shots/update.txt && grep -q Restarted shots/update.txt || fail "update installed"
 [ "$(stat -f %i "$folder")" != "$before" ] || fail "app replaced"; codesign --verify --deep --strict "$folder"; pass "update installed"
-sleep 8; new=$(pgrep -x OledLook) || fail "new version is running"
+sleep 8; new=$(pgrep -x OledLook) || {
+  echo "old was $old. Trying by hand:"; "$app" --after-update --tray & sleep 5; pgrep -lx OledLook || true
+  log show --last 1m --predicate 'eventMessage CONTAINS "OledLook" OR eventMessage CONTAINS "oled-look"' --style compact | grep -iE "error|fail|deny|kill|exit|launch" | tail -40
+  fail "new version is running"
+}
 [ "$new" != "$old" ] || fail "new version took over"; pass "new version took over"
 [ ! -e "/Applications/.oled-look-old" ] || fail "old version cleaned up"; pass "old version cleaned up"
 "$app" --quit; curve $start

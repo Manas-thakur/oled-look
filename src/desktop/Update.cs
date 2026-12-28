@@ -84,12 +84,18 @@ namespace OledLook
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
-        // Starts the new version, which waits for this one to close.
-        public static void Restart(bool show)
+        // Starts the new version, which waits for this one to close. Returns null, or what went wrong.
+        public static string Start(bool show)
         {
             string[] args = show ? new[] { "--after-update" } : new[] { "--after-update", "--tray" };
-            if (OperatingSystem.IsMacOS()) Process.Start("open", new[] { "-n", Folder, "--args" }.Concat(args))?.Dispose();
-            else Process.Start(Exe, args)?.Dispose();
+            // macOS stops what an app started when the app closes, so "open" has to finish first.
+            if (OperatingSystem.IsMacOS()) return Shell.Run("open", new[] { "-n", Folder, "--args" }.Concat(args), 20000) == null ? "macOS didn't open the new version." : null;
+            try
+            {
+                using Process p = Process.Start(Exe, args);
+                return null;
+            }
+            catch (System.ComponentModel.Win32Exception e) { return e.Message; }
         }
     }
 }

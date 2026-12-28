@@ -569,10 +569,11 @@ namespace OledLook
             if (news) RefreshLists();
         }
 
-        void Restart(bool show)
+        async void Restart(bool show)
         {
-            DesktopUpdate.Restart(show);
-            Quit();
+            string why = await Task.Run(() => DesktopUpdate.Start(show));
+            if (cleaned) return;
+            if (why == null) Quit(); else Notify("Quit OLED Look and open it again to finish updating. " + why);
         }
 
         public void Quit()
