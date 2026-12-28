@@ -45,8 +45,10 @@ codesign --verify --deep --strict "$app"
 
 ln -s /Applications "$work/dmg/Applications"
 dmg="dist/OLED-Look-$version-macos-$([ "$arch" = arm64 ] && echo apple-silicon || echo intel).dmg"
-for try in 1 2 3; do   # hdiutil is sometimes briefly busy
-  hdiutil create -volname "OLED Look" -srcfolder "$work/dmg" -ov -format UDZO "$dmg" && break
+# hdiutil guesses the size and sometimes guesses too low, so give it room. It is also sometimes briefly busy.
+size=$(( $(du -sm "$work/dmg" | cut -f1) + 40 ))
+for try in 1 2 3; do
+  hdiutil create -size "${size}m" -volname "OLED Look" -srcfolder "$work/dmg" -ov -format UDZO "$dmg" && break
   [ $try = 3 ] && exit 1
   sleep 5
 done
