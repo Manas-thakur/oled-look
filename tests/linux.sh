@@ -42,11 +42,16 @@ oled-look
 sleep 3
 import -window root shots/linux.png
 xdotool search --name '^OLED Look$' > /dev/null || fail "window open"; pass "window open"
-eval "$(xdotool search --name '^OLED Look$' getwindowgeometry --shell | grep -E '^(X|Y|HEIGHT)=')"
-xdotool mousemove $((X + 90)) $((Y + HEIGHT - 76)) click 1; sleep 1
-xdotool mousemove $((X + 917)) $((Y + 125)) click 1; sleep 1; import -window root shots/linux-automation.png
-xdotool mousemove $((X + 917)) $((Y + 125)) click 1; sleep 1; oled-look --profile 1
-xdotool mousemove $((X + 90)) $((Y + HEIGHT - 34)) click 1; sleep 1; import -window root shots/linux-settings.png
+win=$(xdotool search --onlyvisible --name '^OLED Look$' | tail -1)
+click() { xdotool mousemove --window "$win" "$1" "$2" click 1; sleep 1; }
+saved() { grep -Eq "$1" "$HOME/.config/oled-look/profiles.json"; }
+click 90 668; click 917 125; import -window root shots/linux-automation.png
+saved '"ScheduleOn": *true' || fail "schedule switch works by mouse"; pass "schedule switch works by mouse"
+click 917 125; saved '"ScheduleOn": *false' || fail "schedule switch turns off again"; pass "schedule switch turns off again"
+click 90 707; import -window root shots/linux-settings.png
+click 917 148; saved '"Fade": *false' || fail "settings page opens and its fade switch works"; pass "settings page opens and its fade switch works"
+click 917 148
+oled-look --profile 1
 xdotool key alt+F4; sleep 1
 if xdotool search --onlyvisible --name '^OLED Look$' > /dev/null; then echo "FAIL  window still open"; exit 1; fi
 curve 0.076 0.076
