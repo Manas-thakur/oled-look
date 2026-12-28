@@ -1,0 +1,46 @@
+# Builds OledLook.exe with the C# compiler that ships with Windows. Nothing to install.
+# Quit OLED Look from its tray icon first, or the exe is locked.
+$ErrorActionPreference = 'Stop'
+$src = Join-Path $PSScriptRoot 'src'
+$fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
+$ico = Join-Path $src 'app.ico'
+
+if (-not (Test-Path $ico)) {
+  Add-Type -AssemblyName System.Drawing
+  $sizes = 16, 20, 24, 32, 48, 256
+  $pngs = foreach ($s in $sizes) {
+    $bmp = New-Object Drawing.Bitmap $s, $s
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = 'AntiAlias'
+    $amber = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(240, 166, 60))
+    $black = New-Object Drawing.SolidBrush ([Drawing.Color]::Black)
+    $g.FillEllipse($amber, 0, 0, $s - 1, $s - 1)
+    $in = $s * 0.12
+    $g.FillPie($black, [single]$in, [single]$in, [single]($s - 1 - 2 * $in), [single]($s - 1 - 2 * $in), 90, 180)
+    $g.Dispose()
+    $ms = New-Object IO.MemoryStream
+    $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
+    , $ms.ToArray()
+  }
+  $w = New-Object IO.BinaryWriter ([IO.File]::Create($ico))
+  $w.Write([uint16]0); $w.Write([uint16]1); $w.Write([uint16]$sizes.Count)
+  $offset = 6 + 16 * $sizes.Count
+  for ($i = 0; $i -lt $sizes.Count; $i++) {
+    $d = [byte]($sizes[$i] % 256)
+    $w.Write($d); $w.Write($d); $w.Write([byte]0); $w.Write([byte]0)
+    $w.Write([uint16]1); $w.Write([uint16]32); $w.Write([uint32]$pngs[$i].Length); $w.Write([uint32]$offset)
+    $offset += $pngs[$i].Length
+  }
+  foreach ($p in $pngs) { $w.Write([byte[]]$p) }
+  $w.Close()
+}
+
+$exe = Join-Path $PSScriptRoot 'OledLook.exe'
+& "$fw\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ "/out:$exe" "/lib:$fw\WPF" `
+  "/win32icon:$ico" "/win32manifest:$src\app.manifest" "/resource:$src\MainWindow.xaml,MainWindow.xaml" "/resource:$ico,app.ico" `
+  /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll `
+  /r:UIAutomationTypes.dll /r:UIAutomationProvider.dll `
+  /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll `
+  "$src\Engine.cs" "$src\App.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+"Built $exe"

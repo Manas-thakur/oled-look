@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using OledLook;
+
+// Runs against the real display, then puts back the curve and brightness it found.
+static class EngineTest
+{
+    static int failed;
+    static void Check(string what, bool ok) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) failed++; }
+
+    [STAThread]
+    static int Main()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "oledlook-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        ushort[] startRamp = DisplayEngine.ReadRamp();
+        int? startLevel = BrightnessControl.Read();
+        File.WriteAllText(Path.Combine(dir, "original-ramp.txt"),
+            string.Join(",", Enumerable.Range(0, 768).Select(i => ((i % 256) * 257).ToString())));
+        DisplayEngine e = new DisplayEngine(dir);
+        BrightnessControl b = new BrightnessControl();
+        try
+        {
+            foreach (Profile p in Settings.Defaults().Profiles) TryLook(e, p);
+            int[] contrast = { 0, 100 }, depth = { -50, 100 }, warmth = { 0, 100 };
+            foreach (int c in contrast) foreach (int d in depth) foreach (int w in warmth)
+                TryLook(e, new Profile { Name = "limits c" + c + " d" + d + " w" + w, Contrast = c, Depth = d, Warmth = w });
+
+            float[] m = DisplayEngine.SaturationMatrix(40);
+            bool grey = true;
+            for (int col = 0; col < 3; col++) grey &= Math.Abs(m[col] + m[5 + col] + m[10 + col] - 1) < 1e-4;
+            Check("saturation keeps greys neutral", grey);
+            string err = e.Apply(new Profile { Saturation = 40 });
+            float[] back = e.ReadColorEffect();
+            Check("saturation accepted and read back " + err, err == null && back != null && back.Zip(m, (x, y) => Math.Abs(x - y)).Max() < 1e-3);
+
+            b.Request(30); b.WaitIdle(5000); Thread.Sleep(500);
+            Check("brightness set to 30, reads " + BrightnessControl.Read(), BrightnessControl.Read() == 30);
+            b.Request(null); b.WaitIdle(5000); Thread.Sleep(500);
+            Check("brightness put back to " + startLevel + ", reads " + BrightnessControl.Read(), BrightnessControl.Read() == startLevel);
+
+            Store store = new Store(dir);
+            Settings s = store.Load();
+            s.Profiles.Add(new Profile { Name = "Mine", Contrast = 12, Depth = -7 });
+            s.Active = "Mine";
+            store.Save(s); store.Save(s);
+            Settings again = new Store(dir).Load();
+            Check("profiles survive save and load", again.Active == "Mine" && again.Find("mine").Depth == -7 && again.Profiles.Count == 7);
+            File.WriteAllText(Path.Combine(dir, "profiles.json"), "{\"Profiles\":[null,{\"Name\":\"A\",\"Contrast\":900},{\"Name\":\"a\"}],\"Active\":\"gone\"}");
+            again = new Store(dir).Load();
+            Check("bad values repaired", again.Profiles.Count == 2 && again.Profiles[0].Locked && again.Find("A").Contrast == 100 && again.Active == "Original");
+            File.WriteAllText(Path.Combine(dir, "profiles.json"), "{not json");
+            again = new Store(dir).Load();
+            Check("damaged file falls back to defaults and is kept", again.Profiles.Count == 6 && File.Exists(Path.Combine(dir, "profiles.json.damaged")));
+        }
+        finally
+        {
+            e.Restore();
+            // Put back exactly what was on screen before the test.
+            File.WriteAllText(Path.Combine(dir, "original-ramp.txt"), string.Join(",", startRamp));
+            new DisplayEngine(dir).Restore();
+        }
+        Check("starting curve put back", DisplayEngine.ReadRamp().SequenceEqual(startRamp));
+        Directory.Delete(dir, true);
+        Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
+        return failed;
+    }
+
+    static void TryLook(DisplayEngine e, Profile p)
+    {
+        ushort[] want = e.BuildRamp(p);
+        bool rising = true;
+        for (int i = 1; i < 768; i++) if (i % 256 != 0 && want[i] < want[i - 1]) rising = false;
+        string err = e.Apply(p);
+        ushort[] got = DisplayEngine.ReadRamp();
+        int off = Enumerable.Range(0, 768).Max(i => Math.Abs(want[i] - got[i]));
+        Check(p.Name + ": rising, accepted, read back (max error " + off + ") " + err, rising && err == null && off <= 256);
+    }
+}
