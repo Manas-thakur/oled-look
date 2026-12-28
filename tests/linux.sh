@@ -8,40 +8,46 @@ export DISPLAY=:99 HOME; HOME=$(mktemp -d)
 unset WAYLAND_DISPLAY XDG_CONFIG_HOME
 curve() { python3 tests/curve.py "$@"; }
 pass() { echo "PASS  $*"; }
+fail() { echo "FAIL  $*"; exit 1; }
 Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
 sleep 1
 openbox > /dev/null 2>&1 &
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 echo "--- version and self-test"
-[ "$(oled-look --version)" = "$(tr -d '[:space:]' < VERSION)" ] && pass "version"
+[ "$(oled-look --version)" = "$(tr -d '[:space:]' < VERSION)" ] || fail "version"; pass "version"
 oled-look --self-test
 curve 0.102 0.102
 
 echo "--- profiles"
-oled-look --profile 1 > shots/app.log 2>&1 &
+oled-look --profile 1 > shots/app.log 2>&1 & app=$!
 curve 0.076 0.076
-oled-look --profile Reading && curve 0.102 0.081
+oled-look --profile Reading; curve 0.102 0.081
 if oled-look --profile Nonsense 2> /dev/null; then echo "FAIL  unknown profile accepted"; exit 1; else pass "unknown profile refused"; fi
 
 echo "--- shortcut from another app"
 xdotool key ctrl+alt+shift+1
 curve 0.076 0.076
-oled-look --list | grep -q '^\* 1  OLED look' && pass "shortcut selected OLED look"
+oled-look --list | grep -q '^\* 1  OLED look' || fail "shortcut selected OLED look"; pass "shortcut selected OLED look"
 
 echo "--- window"
 oled-look
 sleep 3
 import -window root shots/linux.png
-xdotool search --name '^OLED Look$' > /dev/null && pass "window open"
-xdotool search --name '^OLED Look$' windowclose %1 2> /dev/null || true
+xdotool search --name '^OLED Look$' > /dev/null || fail "window open"; pass "window open"
+xdotool key alt+F4; sleep 1
+if xdotool search --onlyvisible --name '^OLED Look$' > /dev/null; then echo "FAIL  window still open"; exit 1; fi
+curve 0.076 0.076
+oled-look --profile Reading; curve 0.102 0.081; oled-look --profile 1; pass "still running after the window closes"
 
 echo "--- curve wiped by the system comes back"
 xrandr --output "$(xrandr | awk '/ connected/{print $1; exit}')" --gamma 1:1:1
+python3 tests/curve.py
+sleep 5
 curve 0.076 0.076
 
 echo "--- crash: the next run still knows the original"
-pkill -9 -x OledLook; sleep 1
+kill -9 "$app"; sleep 1
 curve 0.076 0.076
 oled-look --tray >> shots/app.log 2>&1 &
 sleep 4
@@ -49,22 +55,22 @@ oled-look --quit
 curve 0.102 0.102
 
 echo "--- normal stop signal restores the display"
-oled-look --profile 1 >> shots/app.log 2>&1 &
+oled-look --profile 1 >> shots/app.log 2>&1 & app=$!
 curve 0.076 0.076
-pkill -TERM -x OledLook
+kill -TERM "$app"
 curve 0.102 0.102
 
 echo "--- start at sign-in"
 oled-look --start-at-login on
 grep '^Exec="/usr/lib/oled-look/OledLook" --tray$' "$HOME/.config/autostart/oled-look.desktop"
 oled-look --start-at-login off
-[ ! -e "$HOME/.config/autostart/oled-look.desktop" ] && pass "sign-in entry added and removed"
+[ ! -e "$HOME/.config/autostart/oled-look.desktop" ] || fail "sign-in entry added and removed"; pass "sign-in entry added and removed"
 
 echo "--- GNOME Wayland calls, against a stand-in service"
 dbus-run-session -- bash -c 'python3 tests/mutter_mock.py & sleep 2; WAYLAND_DISPLAY=stand-in oled-look --self-test; r=$?; kill %1; exit $r'
 
 echo "--- other Wayland desktops get a clear message"
 r=0; dbus-run-session -- env WAYLAND_DISPLAY=none oled-look --self-test || r=$?
-[ $r = 3 ] && pass "unsupported desktop explained"
+[ $r = 3 ] || fail "unsupported desktop explained"; pass "unsupported desktop explained"
 [ ! -s shots/app.log ] || { echo "App output:"; cat shots/app.log; }
 echo "ALL LINUX CHECKS PASSED"

@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 mkdir -p shots
 curve() { python3 tests/curve.py "$@"; }
 pass() { echo "PASS  $*"; }
+fail() { echo "FAIL  $*"; exit 1; }
 
 mount=$(mktemp -d)
 hdiutil attach -nobrowse -mountpoint "$mount" dist/*.dmg > /dev/null
@@ -14,7 +15,7 @@ app="/Applications/OLED Look.app/Contents/MacOS/OledLook"
 trap '"$app" --quit || true' EXIT
 
 echo "--- version and self-test"
-[ "$("$app" --version)" = "$(tr -d '[:space:]' < VERSION)" ] && pass "version"
+[ "$("$app" --version)" = "$(tr -d '[:space:]' < VERSION)" ] || fail "version"; pass "version"
 start=$(python3 tests/curve.py | awk '{print $3, $5}'); echo "starting curve: $start"
 "$app" --self-test
 
@@ -23,7 +24,7 @@ open "/Applications/OLED Look.app" --args --profile 1
 sleep 4
 a=$(python3 tests/curve.py); echo "OLED look: $a"
 "$app" --profile Reading; b=$(python3 tests/curve.py); echo "Reading:   $b"
-[ "$a" != "$b" ] && pass "switching profiles changes the screen"
+[ "$a" != "$b" ] || fail "switching profiles changes the screen"; pass "switching profiles changes the screen"
 "$app" --profile 1
 
 echo "--- window"
@@ -31,11 +32,19 @@ echo "--- window"
 sleep 3
 screencapture -x shots/macos.png || echo "screenshot not allowed here"
 
+echo "--- shortcut"
+if osascript -e 'tell application "System Events" to key code 19 using {control down, option down, shift down}'; then
+  sleep 1
+  "$app" --list | grep -q '^\* 2 ' && pass "shortcut selected OLED deep" || echo "UNVERIFIED  shortcut did not switch the profile here"
+else
+  echo "UNVERIFIED  this machine doesn't allow simulated key presses"
+fi
+
 echo "--- start at sign-in"
 "$app" --start-at-login on
 plutil -lint ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist
 "$app" --start-at-login off
-[ ! -e ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist ] && pass "sign-in entry added and removed"
+[ ! -e ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist ] || fail "sign-in entry added and removed"; pass "sign-in entry added and removed"
 
 echo "--- quit restores the display"
 "$app" --quit

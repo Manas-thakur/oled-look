@@ -67,6 +67,8 @@ namespace OledLook
             string answer = Ask(request);
             if (answer != null)
             {
+                // Wait for the display to be restored, so installers and scripts can carry on safely.
+                for (int i = 0; request == "quit" && i < 60 && File.Exists(SocketPath); i++) Thread.Sleep(100);
                 if (answer != "ok") Console.Error.WriteLine(answer);
                 return answer == "ok" ? 0 : 1;
             }
@@ -113,7 +115,7 @@ namespace OledLook
             catch (IOException) { return "OLED Look didn't answer."; }
         }
 
-        public static void Listen(Func<string, string> handle)
+        public static void Listen(Func<string, string> handle, Action quit)
         {
             Thread t = new(() =>
             {
@@ -127,7 +129,10 @@ namespace OledLook
                         using StreamReader r = new(n);
                         using StreamWriter w = new(n) { AutoFlush = true };
                         string line = r.ReadLine();
-                        if (line != null) w.WriteLine(handle(line));
+                        if (line == null) continue;
+                        // Reply before quitting, or the app can be gone before the answer is sent.
+                        w.WriteLine(line == "quit" ? "ok" : handle(line));
+                        if (line == "quit") quit();
                     }
                     catch (IOException) { }
                     catch (SocketException) { }
@@ -157,7 +162,7 @@ namespace OledLook
                 desktop.Exit += (_, _) => window.CleanUp();
                 term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, QuitOnSignal);
                 interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, QuitOnSignal);
-                Program.Listen(line => Dispatcher.UIThread.Invoke(() => window.Command(line)));
+                Program.Listen(line => Dispatcher.UIThread.Invoke(() => window.Command(line)), () => Dispatcher.UIThread.Post(window.Quit));
                 if (!Program.StartHidden) window.Open();
             }
             base.OnFrameworkInitializationCompleted();

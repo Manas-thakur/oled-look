@@ -126,7 +126,6 @@ namespace OledLook
         {
             if (line == "ping") return "ok";
             if (line == "show") { Open(); return "ok"; }
-            if (line == "quit") { Dispatcher.UIThread.Post(Quit); return "ok"; }
             if (!line.StartsWith("profile ")) return "Unknown request.";
             Profile p = Program.FindProfile(settings, line.Substring(8));
             if (p == null) return "There's no profile called " + line.Substring(8) + ".";
