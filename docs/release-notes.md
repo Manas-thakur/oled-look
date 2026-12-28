@@ -1,5 +1,7 @@
 OLED Look now runs on Windows, macOS and Linux.
 
+New in 1.1.1: OLED Look is now open source under the MIT license, and every package includes it. The app itself works the same as 1.1.0.
+
 ## Which file to download
 
 | System | File |
