@@ -49,7 +49,12 @@ namespace OledLook
             {
                 ushort[] now = Read(s);
                 if (now == null) { problem = "Couldn't read a screen's color curve."; continue; }
-                if (!original.TryGetValue(s, out ushort[] o) || o.Length != now.Length) { original[s] = now; learned = true; }
+                if (!original.TryGetValue(s, out ushort[] o) || o.Length != now.Length)
+                {
+                    // Some drivers report an empty curve until one is set. Building on that would turn the screen black.
+                    original[s] = now.Max() < 1000 ? Straight(now.Length) : now;
+                    learned = true;
+                }
             }
             if (learned && crashFile != null) File.WriteAllText(crashFile, Json.Write(original));
             foreach (string s in screens)
@@ -86,6 +91,13 @@ namespace OledLook
                 if (now != null && written.TryGetValue(s, out ushort[] want) && want.Length == now.Length) worst = Math.Max(worst, Far(now, want));
             }
             return worst;
+        }
+
+        // Red output at about 10% input on the first screen, as the screen reports it.
+        public int DarkTone()
+        {
+            ushort[] now = Screens().Select(Read).FirstOrDefault(r => r != null);
+            return now == null ? -1 : now[(int)Math.Round((now.Length / 3 - 1) * 0.102)];
         }
 
         public void Restore()

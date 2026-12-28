@@ -19,7 +19,7 @@ start=$(python3 tests/curve.py | awk '{print $3, $5}'); echo "starting curve: $s
 "$app" --self-test
 
 echo "--- profiles"
-open -a "OLED Look" --args --profile 1
+open "/Applications/OLED Look.app" --args --profile 1
 sleep 4
 a=$(python3 tests/curve.py); echo "OLED look: $a"
 "$app" --profile Reading; b=$(python3 tests/curve.py); echo "Reading:   $b"

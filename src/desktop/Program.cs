@@ -183,6 +183,7 @@ namespace OledLook
             Console.WriteLine("Saturation:     " + (d.CanSaturate ? "yes" : "no. " + d.NoSaturationReason));
             int? level = ScreenBrightness.Read();
             Console.WriteLine("Brightness:     " + (level.HasValue ? level + "%" : "not available"));
+            int plain = 0, deep = 0;
             try
             {
                 foreach (Profile p in Settings.Defaults().Profiles)
@@ -190,7 +191,9 @@ namespace OledLook
                     string problem = d.Apply(p);
                     int off = d.Error();
                     Check(p.Name + ", largest difference " + off + " of 65535 " + problem, problem == null && off >= 0 && off <= 700);
+                    if (p.Locked) plain = d.DarkTone(); else if (p.Name == "OLED deep") deep = d.DarkTone();
                 }
+                Check("dark tones really get darker, " + plain + " to " + deep, deep >= 0 && deep < plain * 0.8);
             }
             finally { d.Restore(); }
             Profile untouched = new();
