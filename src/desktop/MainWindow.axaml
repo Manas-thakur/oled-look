@@ -99,7 +99,7 @@
             </DockPanel>
             <DockPanel Margin="0,20,0,0">
               <CheckBox x:Name="UpdateSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Update automatically"/>
-              <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock x:Name="UpdateText" Classes="caption" Text="Looks for new versions on GitHub once a day. They switch over the next time OLED Look starts."/></StackPanel>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock x:Name="UpdateText" Classes="caption" Text="Checks GitHub once a day. Switches the next time OLED Look starts."/></StackPanel>
             </DockPanel>
             <TextBlock Text="Back up and share" Classes="section" Margin="0,36,0,0"/>
             <TextBlock Classes="caption" Margin="0,2,0,12" Text="Profiles save to a small file that works on Windows, macOS and Linux."/>

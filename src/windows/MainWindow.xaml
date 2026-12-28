@@ -361,7 +361,7 @@
             </DockPanel>
             <DockPanel Margin="0,20,0,0">
               <CheckBox x:Name="UpdateSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Update automatically"/>
-              <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock Style="{StaticResource Caption}" Text="Looks for new versions on GitHub once a day. They switch over when you lock your PC or restart the app."/></StackPanel>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock Style="{StaticResource Caption}" Text="Checks GitHub once a day. Switches when you lock your PC or restart the app."/></StackPanel>
             </DockPanel>
             <TextBlock Text="Back up and share" Style="{StaticResource Section}" Margin="0,36,0,0"/>
             <TextBlock Style="{StaticResource Caption}" Margin="0,2,0,12" Text="Profiles save to a small file that works on Windows, macOS and Linux."/>
