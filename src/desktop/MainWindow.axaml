@@ -1,93 +1,111 @@
+<!-- Follows design.md. The same layout as src/windows/MainWindow.xaml; styles are in App.axaml. -->
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         x:Class="OledLook.MainWindow" Title="OLED Look" Icon="avares://OledLook/icon.png"
-        Width="880" Height="760" MinWidth="720" MinHeight="480"
-        WindowStartupLocation="CenterScreen" Background="#000000" Foreground="#F2F0EC" FontSize="14">
-  <Window.Styles>
-    <Style Selector="TextBlock.hint">
-      <Setter Property="Foreground" Value="#A29E97"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style Selector="TextBlock.value">
-      <Setter Property="HorizontalAlignment" Value="Right"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-    </Style>
-    <Style Selector="Slider">
-      <Setter Property="IsSnapToTickEnabled" Value="True"/>
-      <Setter Property="TickFrequency" Value="1"/>
-      <Setter Property="SmallChange" Value="1"/>
-      <Setter Property="LargeChange" Value="10"/>
-      <Setter Property="Margin" Value="0,-6,0,0"/>
-    </Style>
-    <Style Selector="ListBoxItem">
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="12,10"/>
-      <Setter Property="Margin" Value="4,3"/>
-    </Style>
-    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="#F0A63C"/>
-      <Setter Property="Foreground" Value="#000000"/>
-    </Style>
-    <Style Selector="Button">
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Padding" Value="14,8"/>
-    </Style>
-  </Window.Styles>
-
-  <Grid ColumnDefinitions="250,*">
-    <Border BorderBrush="#2B2A28" BorderThickness="0,0,1,0">
-      <DockPanel Margin="12,20">
-        <TextBlock DockPanel.Dock="Top" Text="Profiles" FontSize="18" FontWeight="SemiBold" Margin="16,0,0,12"/>
-        <StackPanel DockPanel.Dock="Bottom" Margin="4,12,4,0">
-          <Button x:Name="NewButton" Content="New profile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-          <CheckBox x:Name="StartupBox" Content="Start when I sign in" Margin="12,14,0,0"/>
-          <TextBlock x:Name="KeysText" Classes="hint" Margin="12,10,8,0"/>
-          <TextBlock Classes="hint" Margin="12,10,8,12" Text="Closing this window keeps your profile on. Open OLED Look again to change it."/>
-          <Button x:Name="QuitButton" Content="Quit and restore display" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-        </StackPanel>
-        <ListBox x:Name="ProfileList" Background="Transparent" AutomationProperties.Name="Profiles"/>
+        Width="1080" Height="740" MinWidth="880" MinHeight="560"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Paper}" Foreground="{StaticResource Text}" FontSize="14">
+  <Grid ColumnDefinitions="264,*">
+    <DockPanel Background="{StaticResource Side}">
+      <DockPanel DockPanel.Dock="Top" Margin="20,16,12,8">
+        <Button x:Name="NewButton" DockPanel.Dock="Right" Classes="icon" ToolTip.Tip="New profile" AutomationProperties.Name="New profile">
+          <Path Classes="glyph" Data="{StaticResource IconPlus}"/>
+        </Button>
+        <TextBlock Text="Profiles" Classes="section" VerticalAlignment="Center"/>
       </DockPanel>
-    </Border>
+      <StackPanel DockPanel.Dock="Bottom" Margin="12,8,12,14">
+        <RadioButton x:Name="NavAutomation" GroupName="nav" Classes="nav" AutomationProperties.Name="Automation">
+          <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="glyph" Data="{StaticResource IconClock}"/><TextBlock Text="Automation"/></StackPanel>
+        </RadioButton>
+        <RadioButton x:Name="NavSettings" GroupName="nav" Classes="nav" AutomationProperties.Name="Settings">
+          <StackPanel Orientation="Horizontal" Spacing="12"><Path Classes="glyph" Data="{StaticResource IconTune}"/><TextBlock Text="Settings"/></StackPanel>
+        </RadioButton>
+      </StackPanel>
+      <ListBox x:Name="ProfileList" Background="Transparent" Padding="4,0" AutomationProperties.Name="Profiles" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+    </DockPanel>
 
     <DockPanel Grid.Column="1">
-      <Border DockPanel.Dock="Bottom" BorderBrush="#2B2A28" BorderThickness="0,1,0,0" Padding="32,14">
-        <DockPanel>
-          <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="Delete profile"/>
-          <Button x:Name="CompareButton" Content="Hold to see original" ToolTip.Tip="Shows your untouched display while you hold it"/>
-          <Button x:Name="UndoButton" Content="Undo changes" Margin="10,0,0,0" ToolTip.Tip="Goes back to how this profile was when you selected it"/>
-        </DockPanel>
-      </Border>
+      <DockPanel DockPanel.Dock="Bottom" Margin="32,0,32,14" MinHeight="36">
+        <Button x:Name="UndoButton" DockPanel.Dock="Right" Content="Undo changes" IsVisible="False"/>
+        <TextBlock x:Name="NoticeText" Classes="caption" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/>
+      </DockPanel>
 
-      <ScrollViewer>
-        <StackPanel Margin="32,18,32,20">
-          <TextBox x:Name="NameBox" FontSize="24" FontWeight="SemiBold" MaxLength="40" Margin="-9,0,0,0" Padding="8,4"
-                   Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="Profile name" ToolTip.Tip="Click to rename"/>
-          <TextBlock x:Name="StatusText" Classes="hint" Margin="0,2,0,12" MinHeight="19" AutomationProperties.LiveSetting="Polite"/>
+      <Panel>
+        <ScrollViewer x:Name="ProfilePage">
+          <StackPanel Margin="32,14,32,8">
+            <DockPanel>
+              <Button x:Name="MoreButton" DockPanel.Dock="Right" Classes="icon" Margin="12,0,0,0" ToolTip.Tip="Duplicate, move, export or delete" AutomationProperties.Name="More actions">
+                <Path Classes="glyph" Data="{StaticResource IconMore}" StrokeThickness="2.6"/>
+              </Button>
+              <CheckBox x:Name="OnSwitch" DockPanel.Dock="Right" Classes="switch" Content="On" VerticalAlignment="Center"
+                        AutomationProperties.Name="Off and on" ToolTip.Tip="Turn off to see your screen's original colors"/>
+              <TextBox x:Name="NameBox" FontSize="26" FontWeight="SemiBold" MaxLength="40" Background="Transparent" BorderBrush="Transparent"
+                       Margin="-13,0,16,0" Padding="12,2" HorizontalAlignment="Left" AutomationProperties.Name="Profile name" ToolTip.Tip="Click to rename"/>
+            </DockPanel>
 
-          <Panel><TextBlock Text="Contrast"/><TextBlock x:Name="ContrastValue" Classes="value"/></Panel>
-          <TextBlock Classes="hint" Text="Darkens shadows and lifts highlights"/>
-          <Slider x:Name="ContrastSlider" Minimum="0" Maximum="100" AutomationProperties.Name="Contrast"/>
+            <Grid Margin="0,14,0,0" Height="236" ColumnDefinitions="*,236">
+              <Grid Margin="0,0,16,0" RowDefinitions="*,Auto">
+                <Border x:Name="SceneBox" CornerRadius="10" Background="{StaticResource PanelFill}">
+                  <Button x:Name="CompareButton" Content="Hold to compare" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" ToolTip.Tip="Shows your screen's original colors while you hold it"/>
+                </Border>
+                <StackPanel Grid.Row="1" Margin="0,10,0,0">
+                  <UniformGrid x:Name="Steps" Rows="1" Height="20"/>
+                  <TextBlock Classes="caption" Margin="0,6,0,0" Text="Shadow check: every step should look different from the next."/>
+                </StackPanel>
+              </Grid>
+              <Border Grid.Column="1" x:Name="CurveBox" CornerRadius="10" Background="{StaticResource PanelFill}" Padding="16,12"/>
+            </Grid>
 
-          <Panel><TextBlock Text="Shadow depth"/><TextBlock x:Name="DepthValue" Classes="value"/></Panel>
-          <TextBlock Classes="hint" Text="Right makes dark areas deeper, left reveals detail in dark games"/>
-          <Slider x:Name="DepthSlider" Minimum="-50" Maximum="100" AutomationProperties.Name="Shadow depth"/>
+            <Grid x:Name="Tuning" Margin="0,22,0,0" ColumnDefinitions="*,40,*">
+              <StackPanel x:Name="ToneHost"><TextBlock Text="Tone" Classes="section" Margin="0,0,0,8"/></StackPanel>
+              <StackPanel x:Name="ColorHost" Grid.Column="2"><TextBlock Text="Color and light" Classes="section" Margin="0,0,0,8"/></StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
 
-          <Panel><TextBlock Text="Saturation"/><TextBlock x:Name="SaturationValue" Classes="value"/></Panel>
-          <TextBlock x:Name="SaturationHint" Classes="hint" Text="Color strength, from black and white to very vivid"/>
-          <Slider x:Name="SaturationSlider" Minimum="-100" Maximum="100" AutomationProperties.Name="Saturation"/>
+        <ScrollViewer x:Name="AutomationPage" IsVisible="False">
+          <StackPanel Margin="32,18,32,8" Width="640" HorizontalAlignment="Left">
+            <TextBlock Text="Automation" Classes="title"/>
+            <TextBlock Classes="caption" Margin="0,4,0,0" Text="Switches profiles for you while OLED Look is on. If you pick a profile yourself, it stays until the next change."/>
+            <DockPanel Margin="0,28,0,0">
+              <CheckBox x:Name="ScheduleSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Schedule"/>
+              <TextBlock Text="Schedule" Classes="section"/>
+            </DockPanel>
+            <TextBlock Classes="caption" Margin="0,2,0,10" Text="Each profile starts at its time and stays on until the next one."/>
+            <StackPanel x:Name="ScheduleRows"/>
+            <Button x:Name="AddTimeButton" Content="Add a time" Margin="0,6,0,0"/>
+            <DockPanel Margin="0,36,0,0">
+              <CheckBox x:Name="AppsSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Apps and games"/>
+              <TextBlock Text="Apps and games" Classes="section"/>
+            </DockPanel>
+            <TextBlock x:Name="AppsText" Classes="caption" Margin="0,2,0,10" Text="Uses a profile while an app is in front, then goes back. This wins over the schedule."/>
+            <StackPanel x:Name="AppRows"/>
+            <Button x:Name="AddAppButton" Content="Add an open app" Margin="0,6,0,0"/>
+          </StackPanel>
+        </ScrollViewer>
 
-          <Panel><TextBlock Text="Warmth"/><TextBlock x:Name="WarmthValue" Classes="value"/></Panel>
-          <TextBlock Classes="hint" Text="Reduces blue light for evenings"/>
-          <Slider x:Name="WarmthSlider" Minimum="0" Maximum="100" AutomationProperties.Name="Warmth"/>
-
-          <Panel><CheckBox x:Name="BrightnessBox" Content="Set brightness with this profile" HorizontalAlignment="Left"/><TextBlock x:Name="BrightnessValue" Classes="value" VerticalAlignment="Center"/></Panel>
-          <Slider x:Name="BrightnessSlider" Minimum="5" Maximum="100" AutomationProperties.Name="Brightness"/>
-
-          <UniformGrid x:Name="Steps" Rows="1" Height="44"/>
-          <TextBlock Classes="hint" Margin="0,8,0,0"
-                     Text="Shadow check: if several of the dark steps look the same, you're losing detail. Lower Contrast or Shadow depth."/>
-        </StackPanel>
-      </ScrollViewer>
+        <ScrollViewer x:Name="SettingsPage" IsVisible="False">
+          <StackPanel Margin="32,18,32,8" Width="640" HorizontalAlignment="Left">
+            <TextBlock Text="Settings" Classes="title"/>
+            <DockPanel Margin="0,24,0,0">
+              <CheckBox x:Name="StartupSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Start when I sign in"/>
+              <StackPanel><TextBlock Text="Start when I sign in"/><TextBlock Classes="caption" Text="Your profile comes back after a restart."/></StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,20,0,0">
+              <CheckBox x:Name="FadeSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Fade between profiles"/>
+              <StackPanel><TextBlock Text="Fade between profiles"/><TextBlock x:Name="FadeText" Classes="caption" Text="Changes ease in instead of jumping."/></StackPanel>
+            </DockPanel>
+            <DockPanel Margin="0,20,0,0">
+              <CheckBox x:Name="KeysSwitch" DockPanel.Dock="Right" Classes="switch" AutomationProperties.Name="Keyboard shortcuts"/>
+              <StackPanel Margin="0,0,24,0"><TextBlock Text="Keyboard shortcuts"/><TextBlock x:Name="KeysText" Classes="caption"/></StackPanel>
+            </DockPanel>
+            <TextBlock Text="Back up and share" Classes="section" Margin="0,36,0,0"/>
+            <TextBlock Classes="caption" Margin="0,2,0,12" Text="Profiles save to a small file that works on Windows, macOS and Linux."/>
+            <StackPanel Orientation="Horizontal" Spacing="10"><Button x:Name="ExportButton" Content="Export all profiles"/><Button x:Name="ImportButton" Content="Import profiles"/></StackPanel>
+            <TextBlock Text="About" Classes="section" Margin="0,36,0,0"/>
+            <TextBlock x:Name="VersionText" Classes="caption" Margin="0,2,0,12"/>
+            <StackPanel Orientation="Horizontal" Spacing="10"><Button x:Name="ReleasesButton" Content="See the latest version"/><Button x:Name="QuitButton" Content="Quit and restore display"/></StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+      </Panel>
     </DockPanel>
   </Grid>
 </Window>

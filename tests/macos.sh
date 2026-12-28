@@ -23,8 +23,9 @@ echo "--- profiles"
 open "/Applications/OLED Look.app" --args --profile 1
 sleep 4
 a=$(python3 tests/curve.py); echo "OLED look: $a"
-"$app" --profile Reading; b=$(python3 tests/curve.py); echo "Reading:   $b"
+"$app" --profile Reading; sleep 1; b=$(python3 tests/curve.py); echo "Reading:   $b"
 [ "$a" != "$b" ] || fail "switching profiles changes the screen"; pass "switching profiles changes the screen"
+"$app" --off; sleep 1; curve $start; pass "off shows the original"
 "$app" --profile 1
 
 echo "--- window"

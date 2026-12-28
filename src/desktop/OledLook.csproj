@@ -21,6 +21,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../core/Core.cs" Link="Core.cs" />
+    <Compile Include="../core/Scene.cs" Link="Scene.cs" />
     <AvaloniaResource Include="../../assets/icon.png" Link="icon.png" />
   </ItemGroup>
 </Project>

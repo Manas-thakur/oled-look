@@ -53,15 +53,21 @@ namespace OledLook
             try { return SetDeviceGammaRamp(dc, r); } finally { DeleteDC(dc); }
         }
 
-        public ushort[] BuildRamp(Profile p) { return Look.Ramp(p, baseline); }
+        // Windows refuses curves that go below half brightness, so dimming is done in the color matrix instead.
+        public ushort[] BuildRamp(Profile p)
+        {
+            Profile undimmed = p.Clone();
+            undimmed.Dim = 0;
+            return Look.Ramp(undimmed, baseline);
+        }
 
         // The Magnification API wants 5x5 with the input channel as the row, so the shared matrix is transposed.
-        public static float[] SaturationMatrix(int saturation)
+        public static float[] ColorMatrix(int saturation, int dim)
         {
             double[] s = Look.Saturation(saturation);
             float[] m = new float[25];
             for (int row = 0; row < 3; row++)
-                for (int col = 0; col < 3; col++) m[row * 5 + col] = (float)s[col * 3 + row];
+                for (int col = 0; col < 3; col++) m[row * 5 + col] = (float)(s[col * 3 + row] * Look.DimGain(dim));
             m[18] = 1; m[24] = 1;
             return m;
         }
@@ -71,12 +77,13 @@ namespace OledLook
         {
             string problem = null;
             if (!WriteRamp(BuildRamp(p))) problem = "Windows rejected this curve. Try less contrast, shadow depth or warmth.";
-            if (p.Saturation != 0 && !magReady) magReady = MagInitialize();
+            bool matrix = p.Saturation != 0 || p.Dim != 0;
+            if (matrix && !magReady) magReady = MagInitialize();
             if (magReady)
             {
-                if (!MagSetFullscreenColorEffect(SaturationMatrix(p.Saturation))) problem = problem ?? "Saturation is off because another app, such as Magnifier, is controlling screen color.";
+                if (!MagSetFullscreenColorEffect(ColorMatrix(p.Saturation, p.Dim))) problem = problem ?? "Saturation and dimming are off because another app, such as Magnifier, is controlling screen color.";
             }
-            else if (p.Saturation != 0) problem = problem ?? "Saturation isn't available on this system.";
+            else if (matrix) problem = problem ?? "Saturation and dimming aren't available on this system.";
             return problem;
         }
 
@@ -89,7 +96,7 @@ namespace OledLook
         public void Restore()
         {
             WriteRamp(baseline);
-            if (magReady) { MagSetFullscreenColorEffect(SaturationMatrix(0)); MagUninitialize(); magReady = false; }
+            if (magReady) { MagSetFullscreenColorEffect(ColorMatrix(0, 0)); MagUninitialize(); magReady = false; }
         }
     }
 

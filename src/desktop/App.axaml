@@ -1,10 +1,168 @@
+<!-- Colors follow design.md. -->
 <Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="OledLook.App" Name="OLED Look" RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="Paper" Color="#12131A"/>
+    <SolidColorBrush x:Key="Side" Color="#0C0D13"/>
+    <SolidColorBrush x:Key="PanelFill" Color="#1A1C26"/>
+    <SolidColorBrush x:Key="Raised" Color="#262936"/>
+    <SolidColorBrush x:Key="RaisedHover" Color="#323648"/>
+    <SolidColorBrush x:Key="Line" Color="#2E3141"/>
+    <SolidColorBrush x:Key="Rail" Color="#3C4054"/>
+    <SolidColorBrush x:Key="Text" Color="#EEEEF4"/>
+    <SolidColorBrush x:Key="Muted" Color="#A5A8BA"/>
+    <SolidColorBrush x:Key="Accent" Color="#FFA67E"/>
+    <SolidColorBrush x:Key="AccentInk" Color="#24120A"/>
+    <LinearGradientBrush x:Key="VividRail" StartPoint="0%,0%" EndPoint="100%,0%">
+      <GradientStop Color="#6E7080" Offset="0"/><GradientStop Color="#9A7F8C" Offset="0.5"/><GradientStop Color="#FF4F6D" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="WarmRail" StartPoint="0%,0%" EndPoint="100%,0%">
+      <GradientStop Color="#C9D3EE" Offset="0"/><GradientStop Color="#FFC27A" Offset="0.6"/><GradientStop Color="#FF8A3D" Offset="1"/>
+    </LinearGradientBrush>
+    <StreamGeometry x:Key="IconPlus">M8,3 V13 M3,8 H13</StreamGeometry>
+    <StreamGeometry x:Key="IconMore">M3,8 H3.01 M8,8 H8.01 M13,8 H13.01</StreamGeometry>
+    <StreamGeometry x:Key="IconReset">M3,6 H10 A3.5,3.5 0 0 1 10,13 H6 M6,3 L3,6 L6,9</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M4,4 L12,12 M12,4 L4,12</StreamGeometry>
+    <StreamGeometry x:Key="IconClock">M8,2 A6,6 0 1 1 7.99,2 Z M8,4.8 V8 L10.3,9.6</StreamGeometry>
+    <StreamGeometry x:Key="IconTune">M2,5 H9 M13,5 H14 M2,11 H3 M7,11 H14 M13,5 A2,2 0 1 1 9,5 A2,2 0 1 1 13,5 M7,11 A2,2 0 1 1 3,11 A2,2 0 1 1 7,11</StreamGeometry>
+
+    <!-- The Fluent theme's own keys, pointed at the same colors. -->
+    <CornerRadius x:Key="ControlCornerRadius">6</CornerRadius>
+    <CornerRadius x:Key="OverlayCornerRadius">8</CornerRadius>
+    <SolidColorBrush x:Key="SystemControlFocusVisualPrimaryBrush" Color="#FFA67E"/>
+    <SolidColorBrush x:Key="SystemControlFocusVisualSecondaryBrush" Color="#12131A"/>
+    <SolidColorBrush x:Key="ButtonBackground" Color="#262936"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#323648"/>
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#3C4054"/>
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#1A1C26"/>
+    <SolidColorBrush x:Key="ButtonForeground" Color="#EEEEF4"/>
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#EEEEF4"/>
+    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#EEEEF4"/>
+    <SolidColorBrush x:Key="ComboBoxBackground" Color="#262936"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPointerOver" Color="#323648"/>
+    <SolidColorBrush x:Key="ComboBoxBackgroundPressed" Color="#3C4054"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrush" Color="#262936"/>
+    <SolidColorBrush x:Key="ComboBoxBorderBrushPointerOver" Color="#323648"/>
+    <SolidColorBrush x:Key="ComboBoxDropDownBackground" Color="#1A1C26"/>
+    <SolidColorBrush x:Key="ComboBoxDropDownBorderBrush" Color="#2E3141"/>
+    <SolidColorBrush x:Key="TextControlBackground" Color="#262936"/>
+    <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#323648"/>
+    <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#262936"/>
+    <SolidColorBrush x:Key="TextControlBorderBrush" Color="#262936"/>
+    <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#323648"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBackground" Color="#1A1C26"/>
+    <SolidColorBrush x:Key="MenuFlyoutPresenterBorderBrush" Color="#2E3141"/>
+    <SolidColorBrush x:Key="MenuFlyoutItemBackgroundPointerOver" Color="#262936"/>
+    <SolidColorBrush x:Key="ToolTipBackground" Color="#262936"/>
+    <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#262936"/>
+  </Application.Resources>
   <Application.Styles>
     <FluentTheme>
       <FluentTheme.Palettes>
-        <ColorPaletteResources x:Key="Dark" Accent="#F0A63C" RegionColor="#000000"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#FFA67E" RegionColor="#12131A"/>
       </FluentTheme.Palettes>
     </FluentTheme>
+
+    <Style Selector="Path.glyph">
+      <Setter Property="Width" Value="16"/><Setter Property="Height" Value="16"/>
+      <Setter Property="Stroke" Value="{StaticResource Text}"/><Setter Property="StrokeThickness" Value="1.5"/>
+      <Setter Property="StrokeLineCap" Value="Round"/><Setter Property="StrokeJoin" Value="Round"/>
+    </Style>
+    <Style Selector="TextBlock.caption">
+      <Setter Property="Foreground" Value="{StaticResource Muted}"/><Setter Property="FontSize" Value="13"/><Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.section"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.title"><Setter Property="FontSize" Value="26"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinWidth" Value="34"/>
+      <Setter Property="TextAlignment" Value="Right"/><Setter Property="FontFeatures" Value="+tnum"/>
+    </Style>
+    <Style Selector="Button"><Setter Property="Padding" Value="14,8"/></Style>
+    <Style Selector="Button.icon">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.small"><Setter Property="Width" Value="24"/><Setter Property="Height" Value="24"/></Style>
+    <Style Selector="TextBox:focus /template/ Border#PART_BorderElement"><Setter Property="BorderBrush" Value="{StaticResource Accent}"/></Style>
+
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="8"/><Setter Property="Margin" Value="4,2"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PanelFill}"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource Raised}"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+    </Style>
+    <!-- On the other pages the profile in use is marked more quietly than the page you are on. -->
+    <Style Selector="ListBox.away ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{StaticResource PanelFill}"/>
+    </Style>
+
+    <Style Selector="RadioButton.nav">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="Margin" Value="0,2"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="back" Background="Transparent" CornerRadius="6" Padding="12,9"><ContentPresenter Content="{TemplateBinding Content}"/></Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="RadioButton.nav:pointerover /template/ Border#back"><Setter Property="Background" Value="{StaticResource PanelFill}"/></Style>
+    <Style Selector="RadioButton.nav:checked /template/ Border#back"><Setter Property="Background" Value="{StaticResource Raised}"/></Style>
+
+    <Style Selector="CheckBox.switch">
+      <Setter Property="MinHeight" Value="0"/><Setter Property="Padding" Value="0"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <StackPanel Orientation="Horizontal" Background="Transparent">
+            <Border Name="rail" Width="38" Height="22" CornerRadius="11" Background="{StaticResource Rail}" VerticalAlignment="Center">
+              <Ellipse Name="knob" Width="16" Height="16" Fill="{StaticResource Text}" HorizontalAlignment="Left" Margin="3,0"/>
+            </Border>
+            <ContentPresenter Name="words" Content="{TemplateBinding Content}" Margin="10,0,0,0" VerticalAlignment="Center"
+                              IsVisible="{TemplateBinding Content, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          </StackPanel>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="CheckBox.switch:checked /template/ Border#rail"><Setter Property="Background" Value="{StaticResource Accent}"/></Style>
+    <Style Selector="CheckBox.switch:checked /template/ Ellipse#knob">
+      <Setter Property="Fill" Value="{StaticResource AccentInk}"/><Setter Property="HorizontalAlignment" Value="Right"/>
+    </Style>
+    <Style Selector="CheckBox.switch:disabled"><Setter Property="Opacity" Value="0.4"/></Style>
+
+    <Style Selector="Slider">
+      <Setter Property="Background" Value="{StaticResource Rail}"/>
+      <Setter Property="IsSnapToTickEnabled" Value="True"/><Setter Property="TickFrequency" Value="1"/>
+      <Setter Property="SmallChange" Value="1"/><Setter Property="LargeChange" Value="10"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Grid Height="26" Background="Transparent">
+            <Border Height="4" CornerRadius="2" Margin="8,0" Background="{TemplateBinding Background}" VerticalAlignment="Center"/>
+            <Border Name="fill" Height="4" CornerRadius="2" Width="0" Background="{StaticResource Accent}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            <Track Name="PART_Track" Orientation="Horizontal" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                   Value="{TemplateBinding Value, Mode=TwoWay}" IsDirectionReversed="{TemplateBinding IsDirectionReversed}">
+              <Track.DecreaseButton>
+                <RepeatButton Name="PART_DecreaseButton" Focusable="False">
+                  <RepeatButton.Template><ControlTemplate><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                </RepeatButton>
+              </Track.DecreaseButton>
+              <Track.IncreaseButton>
+                <RepeatButton Name="PART_IncreaseButton" Focusable="False">
+                  <RepeatButton.Template><ControlTemplate><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+                </RepeatButton>
+              </Track.IncreaseButton>
+              <Thumb Name="thumb" Width="18" Height="18">
+                <Thumb.Template>
+                  <ControlTemplate><Ellipse Fill="{StaticResource Text}" Stroke="{StaticResource Paper}" StrokeThickness="2"/></ControlTemplate>
+                </Thumb.Template>
+              </Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Slider:disabled"><Setter Property="Opacity" Value="0.35"/></Style>
+    <Style Selector="Slider:pressed /template/ Border#fill"><Setter Property="Height" Value="6"/><Setter Property="CornerRadius" Value="3"/></Style>
   </Application.Styles>
 </Application>

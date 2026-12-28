@@ -31,6 +31,7 @@ namespace OledLook
         public virtual string Unsupported => null;
         public virtual bool CanSaturate => false;
         public abstract string NoSaturationReason { get; }
+        public virtual bool CanFade => Unsupported == null;
 
         protected abstract List<string> Screens();
         protected abstract ushort[] Read(string screen);
@@ -332,6 +333,7 @@ namespace OledLook
 
         public MutterDisplay(string crashFile) : base(crashFile) { }
         public override string Name => "GNOME Wayland";
+        public override bool CanFade => false;   // each change starts a program, which is too slow to do 60 times a second
         public override string NoSaturationReason => "GNOME doesn't let apps change saturation";
 
         static JsonElement? Call(params string[] args)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drives the installed Linux app on a virtual screen and checks the screen's real curve after each step.
-# Needs: xvfb openbox xdotool imagemagick x11-xserver-utils python3-dbus python3-gi dbus
+# Needs: xvfb openbox xdotool imagemagick x11-xserver-utils python3-dbus python3-gi dbus x11-apps
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p shots
@@ -26,18 +26,25 @@ echo "--- profiles"
 oled-look --profile 1 > shots/app.log 2>&1 & app=$!
 curve 0.076 0.076
 oled-look --profile Reading; curve 0.102 0.081
+oled-look --off; curve 0.102 0.102; oled-look --list | grep -q '^\* 0  Original' || fail "off shows the original"; pass "off shows the original"
+oled-look --toggle; curve 0.102 0.081
 if oled-look --profile Nonsense 2> /dev/null; then echo "FAIL  unknown profile accepted"; exit 1; else pass "unknown profile refused"; fi
 
 echo "--- shortcut from another app"
 xdotool key ctrl+alt+shift+1
 curve 0.076 0.076
 oled-look --list | grep -q '^\* 1  OLED look' || fail "shortcut selected OLED look"; pass "shortcut selected OLED look"
+xdotool key ctrl+alt+shift+0; curve 0.102 0.102
+xdotool key ctrl+alt+shift+0; curve 0.076 0.076; pass "shortcut 0 turns it off and on"
 
 echo "--- window"
 oled-look
 sleep 3
 import -window root shots/linux.png
 xdotool search --name '^OLED Look$' > /dev/null || fail "window open"; pass "window open"
+eval "$(xdotool search --name '^OLED Look$' getwindowgeometry --shell | grep -E '^(X|Y|HEIGHT)=')"
+xdotool mousemove $((X + 90)) $((Y + HEIGHT - 76)) click 1; sleep 1; import -window root shots/linux-automation.png
+xdotool mousemove $((X + 90)) $((Y + HEIGHT - 34)) click 1; sleep 1; import -window root shots/linux-settings.png
 xdotool key alt+F4; sleep 1
 if xdotool search --onlyvisible --name '^OLED Look$' > /dev/null; then echo "FAIL  window still open"; exit 1; fi
 curve 0.076 0.076
@@ -56,6 +63,22 @@ oled-look --tray >> shots/app.log 2>&1 &
 sleep 4
 oled-look --quit
 curve 0.102 0.102
+
+echo "--- a profile for one app"
+python3 - "$HOME/.config/oled-look/profiles.json" <<'PY'
+import json, sys
+s = json.load(open(sys.argv[1]))
+s["AppsOn"], s["Apps"] = True, [{"App": "xclock", "Profile": "Reading"}]
+json.dump(s, open(sys.argv[1], "w"))
+PY
+oled-look --profile 1 >> shots/app.log 2>&1 &
+curve 0.076 0.076
+xclock & clock=$!
+curve 0.102 0.081
+kill $clock
+curve 0.076 0.076
+oled-look --quit
+curve 0.102 0.102; pass "the app's profile comes and goes with it"
 
 echo "--- normal stop signal restores the display"
 oled-look --profile 1 >> shots/app.log 2>&1 & app=$!

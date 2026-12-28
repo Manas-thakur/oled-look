@@ -13,11 +13,11 @@ if (-not (Test-Path $ico)) {
     $bmp = New-Object Drawing.Bitmap $s, $s
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.SmoothingMode = 'AntiAlias'
-    $amber = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(240, 166, 60))
-    $black = New-Object Drawing.SolidBrush ([Drawing.Color]::Black)
-    $g.FillEllipse($amber, 0, 0, $s - 1, $s - 1)
+    $peach = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(255, 166, 126))
+    $ink = New-Object Drawing.SolidBrush ([Drawing.Color]::FromArgb(12, 13, 19))
+    $g.FillEllipse($peach, 0, 0, $s - 1, $s - 1)
     $in = $s * 0.12
-    $g.FillPie($black, [single]$in, [single]$in, [single]($s - 1 - 2 * $in), [single]($s - 1 - 2 * $in), 90, 180)
+    $g.FillPie($ink, [single]$in, [single]$in, [single]($s - 1 - 2 * $in), [single]($s - 1 - 2 * $in), 90, 180)
     $g.Dispose()
     $ms = New-Object IO.MemoryStream
     $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png)
@@ -44,7 +44,7 @@ $info = Join-Path ([IO.Path]::GetTempPath()) "OledLook-version-$PID.cs"
   /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll `
   /r:UIAutomationTypes.dll /r:UIAutomationProvider.dll `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll `
-  "$PSScriptRoot\src\core\Core.cs" "$src\Engine.cs" "$src\App.cs" $info
+  "$PSScriptRoot\src\core\Core.cs" "$PSScriptRoot\src\core\Scene.cs" "$src\Engine.cs" "$src\Parts.cs" "$src\App.cs" $info
 $code = $LASTEXITCODE
 Remove-Item $info
 if ($code -ne 0) { throw 'Build failed.' }

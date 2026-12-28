@@ -19,6 +19,7 @@ namespace OledLook
             + "  oled-look                    open the window\n"
             + "  oled-look --tray             start in the background\n"
             + "  oled-look --profile NAME     switch to a profile (name or number)\n"
+            + "  oled-look --on | --off | --toggle\n"
             + "  oled-look --list             list your profiles\n"
             + "  oled-look --quit             restore the display and quit\n"
             + "  oled-look --start-at-login on|off\n"
@@ -26,7 +27,7 @@ namespace OledLook
             + "  oled-look --version";
 
         public static string Dir, StartProfile;
-        public static bool StartHidden;
+        public static bool StartHidden, StartOn;
         public static Socket Listener;
 
         [STAThread]
@@ -42,6 +43,7 @@ namespace OledLook
                 case "": break;
                 case "--tray": StartHidden = true; request = "ping"; break;
                 case "--quit": request = "quit"; break;
+                case "--on": case "--off": case "--toggle": StartHidden = StartOn = true; request = first.Substring(2); break;
                 case "--profile":
                     if (args.Length != 2) { Console.Error.WriteLine("Say which profile, for example: oled-look --profile \"Movie night\""); return 2; }
                     StartHidden = true;
@@ -50,7 +52,8 @@ namespace OledLook
                     break;
                 case "--list":
                     var s = new Store(Dir).Load();
-                    for (int i = 0; i < s.Profiles.Count; i++) Console.WriteLine((s.Profiles[i].Name == s.Active ? "* " : "  ") + i + "  " + s.Profiles[i].Name);
+                    s.Repair();
+                    for (int i = 0; i < s.Profiles.Count; i++) Console.WriteLine((i == (s.Off ? 0 : s.Profiles.IndexOf(s.Current)) ? "* " : "  ") + i + "  " + s.Profiles[i].Name);
                     return 0;
                 case "--version": Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); return 0;
                 case "--start-at-login":
@@ -72,7 +75,7 @@ namespace OledLook
                 if (answer != "ok") Console.Error.WriteLine(answer);
                 return answer == "ok" ? 0 : 1;
             }
-            if (first == "--quit") return 0;
+            if (first is "--quit" or "--off") return 0;   // not running already means the display is untouched
             if (StartProfile != null && FindProfile(new Store(Dir).Load(), StartProfile) == null)
             {
                 Console.Error.WriteLine("There's no profile called " + StartProfile + ".");

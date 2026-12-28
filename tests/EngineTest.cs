@@ -28,13 +28,17 @@ static class EngineTest
             foreach (int c in contrast) foreach (int d in depth) foreach (int w in warmth)
                 TryLook(e, new Profile { Name = "limits c" + c + " d" + d + " w" + w, Contrast = c, Depth = d, Warmth = w });
 
-            float[] m = DisplayEngine.SaturationMatrix(40);
+            float[] m = DisplayEngine.ColorMatrix(40, 0);
             bool grey = true;
             for (int col = 0; col < 3; col++) grey &= Math.Abs(m[col] + m[5 + col] + m[10 + col] - 1) < 1e-4;
             Check("saturation keeps greys neutral", grey);
             string err = e.Apply(new Profile { Saturation = 40 });
             float[] back = e.ReadColorEffect();
             Check("saturation accepted and read back " + err, err == null && back != null && back.Zip(m, (x, y) => Math.Abs(x - y)).Max() < 1e-3);
+
+            err = e.Apply(new Profile { Dim = 100 });
+            back = e.ReadColorEffect();
+            Check("extra dim lowers white to 30% " + err, err == null && back != null && Math.Abs(back[0] + back[5] + back[10] - 0.3) < 1e-3);
 
             b.Request(30); b.WaitIdle(5000); Thread.Sleep(500);
             Check("brightness set to 30, reads " + WmiBrightness.Read(), WmiBrightness.Read() == 30);
@@ -50,10 +54,11 @@ static class EngineTest
             Check("profiles survive save and load", again.Active == "Mine" && again.Find("mine").Depth == -7 && again.Profiles.Count == 7);
             File.WriteAllText(Path.Combine(dir, "profiles.json"), "{\"Profiles\":[null,{\"Name\":\"A\",\"Contrast\":900},{\"Name\":\"a\"}],\"Active\":\"gone\"}");
             again = new Store(dir).Load();
-            Check("bad values repaired", again.Profiles.Count == 2 && again.Profiles[0].Locked && again.Find("A").Contrast == 100 && again.Active == "Original");
+            Check("bad values repaired", again.Profiles.Count == 2 && again.Profiles[0].Locked && again.Find("A").Contrast == 100 && again.Active == "A" && again.Off);
             File.WriteAllText(Path.Combine(dir, "profiles.json"), "{not json");
             again = new Store(dir).Load();
             Check("damaged file falls back to defaults and is kept", again.Profiles.Count == 6 && File.Exists(Path.Combine(dir, "profiles.json.damaged")));
+            CoreTest.Run(Check);
         }
         finally
         {
