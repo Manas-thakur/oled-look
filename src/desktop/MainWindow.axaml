@@ -1,0 +1,93 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="OledLook.MainWindow" Title="OLED Look" Icon="avares://OledLook/icon.png"
+        Width="880" Height="760" MinWidth="720" MinHeight="480"
+        WindowStartupLocation="CenterScreen" Background="#000000" Foreground="#F2F0EC" FontSize="14">
+  <Window.Styles>
+    <Style Selector="TextBlock.hint">
+      <Setter Property="Foreground" Value="#A29E97"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.value">
+      <Setter Property="HorizontalAlignment" Value="Right"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Slider">
+      <Setter Property="IsSnapToTickEnabled" Value="True"/>
+      <Setter Property="TickFrequency" Value="1"/>
+      <Setter Property="SmallChange" Value="1"/>
+      <Setter Property="LargeChange" Value="10"/>
+      <Setter Property="Margin" Value="0,-6,0,0"/>
+    </Style>
+    <Style Selector="ListBoxItem">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="12,10"/>
+      <Setter Property="Margin" Value="4,3"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="#F0A63C"/>
+      <Setter Property="Foreground" Value="#000000"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="Padding" Value="14,8"/>
+    </Style>
+  </Window.Styles>
+
+  <Grid ColumnDefinitions="250,*">
+    <Border BorderBrush="#2B2A28" BorderThickness="0,0,1,0">
+      <DockPanel Margin="12,20">
+        <TextBlock DockPanel.Dock="Top" Text="Profiles" FontSize="18" FontWeight="SemiBold" Margin="16,0,0,12"/>
+        <StackPanel DockPanel.Dock="Bottom" Margin="4,12,4,0">
+          <Button x:Name="NewButton" Content="New profile" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+          <CheckBox x:Name="StartupBox" Content="Start when I sign in" Margin="12,14,0,0"/>
+          <TextBlock x:Name="KeysText" Classes="hint" Margin="12,10,8,0"/>
+          <TextBlock Classes="hint" Margin="12,10,8,12" Text="Closing this window keeps your profile on. Open OLED Look again to change it."/>
+          <Button x:Name="QuitButton" Content="Quit and restore display" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+        </StackPanel>
+        <ListBox x:Name="ProfileList" Background="Transparent" AutomationProperties.Name="Profiles"/>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Bottom" BorderBrush="#2B2A28" BorderThickness="0,1,0,0" Padding="32,14">
+        <DockPanel>
+          <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="Delete profile"/>
+          <Button x:Name="CompareButton" Content="Hold to see original" ToolTip.Tip="Shows your untouched display while you hold it"/>
+          <Button x:Name="UndoButton" Content="Undo changes" Margin="10,0,0,0" ToolTip.Tip="Goes back to how this profile was when you selected it"/>
+        </DockPanel>
+      </Border>
+
+      <ScrollViewer>
+        <StackPanel Margin="32,18,32,20">
+          <TextBox x:Name="NameBox" FontSize="24" FontWeight="SemiBold" MaxLength="40" Margin="-9,0,0,0" Padding="8,4"
+                   Background="Transparent" BorderBrush="Transparent" AutomationProperties.Name="Profile name" ToolTip.Tip="Click to rename"/>
+          <TextBlock x:Name="StatusText" Classes="hint" Margin="0,2,0,12" MinHeight="19" AutomationProperties.LiveSetting="Polite"/>
+
+          <Panel><TextBlock Text="Contrast"/><TextBlock x:Name="ContrastValue" Classes="value"/></Panel>
+          <TextBlock Classes="hint" Text="Darkens shadows and lifts highlights"/>
+          <Slider x:Name="ContrastSlider" Minimum="0" Maximum="100" AutomationProperties.Name="Contrast"/>
+
+          <Panel><TextBlock Text="Shadow depth"/><TextBlock x:Name="DepthValue" Classes="value"/></Panel>
+          <TextBlock Classes="hint" Text="Right makes dark areas deeper, left reveals detail in dark games"/>
+          <Slider x:Name="DepthSlider" Minimum="-50" Maximum="100" AutomationProperties.Name="Shadow depth"/>
+
+          <Panel><TextBlock Text="Saturation"/><TextBlock x:Name="SaturationValue" Classes="value"/></Panel>
+          <TextBlock x:Name="SaturationHint" Classes="hint" Text="Color strength, from black and white to very vivid"/>
+          <Slider x:Name="SaturationSlider" Minimum="-100" Maximum="100" AutomationProperties.Name="Saturation"/>
+
+          <Panel><TextBlock Text="Warmth"/><TextBlock x:Name="WarmthValue" Classes="value"/></Panel>
+          <TextBlock Classes="hint" Text="Reduces blue light for evenings"/>
+          <Slider x:Name="WarmthSlider" Minimum="0" Maximum="100" AutomationProperties.Name="Warmth"/>
+
+          <Panel><CheckBox x:Name="BrightnessBox" Content="Set brightness with this profile" HorizontalAlignment="Left"/><TextBlock x:Name="BrightnessValue" Classes="value" VerticalAlignment="Center"/></Panel>
+          <Slider x:Name="BrightnessSlider" Minimum="5" Maximum="100" AutomationProperties.Name="Brightness"/>
+
+          <UniformGrid x:Name="Steps" Rows="1" Height="44"/>
+          <TextBlock Classes="hint" Margin="0,8,0,0"
+                     Text="Shadow check: if several of the dark steps look the same, you're losing detail. Lower Contrast or Shadow depth."/>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</Window>

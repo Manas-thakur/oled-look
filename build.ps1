@@ -1,7 +1,8 @@
 # Builds OledLook.exe with the C# compiler that ships with Windows. Nothing to install.
 # Quit OLED Look from its tray icon first, or the exe is locked.
 $ErrorActionPreference = 'Stop'
-$src = Join-Path $PSScriptRoot 'src'
+$src = Join-Path $PSScriptRoot 'src\windows'
+$version = (Get-Content (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim()
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $ico = Join-Path $src 'app.ico'
 
@@ -36,11 +37,15 @@ if (-not (Test-Path $ico)) {
 }
 
 $exe = Join-Path $PSScriptRoot 'OledLook.exe'
-& "$fw\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ "/out:$exe" "/lib:$fw\WPF" `
+$info = Join-Path ([IO.Path]::GetTempPath()) "OledLook-version-$PID.cs"
+"[assembly: System.Reflection.AssemblyVersion(`"$version.0`")]" | Set-Content $info -Encoding ascii
+& "$fw\csc.exe" /nologo /define:NETFRAMEWORK /target:winexe /platform:x64 /optimize+ "/out:$exe" "/lib:$fw\WPF" `
   "/win32icon:$ico" "/win32manifest:$src\app.manifest" "/resource:$src\MainWindow.xaml,MainWindow.xaml" "/resource:$ico,app.ico" `
   /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll `
   /r:UIAutomationTypes.dll /r:UIAutomationProvider.dll `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll `
-  "$src\Engine.cs" "$src\App.cs"
-if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+  "$PSScriptRoot\src\core\Core.cs" "$src\Engine.cs" "$src\App.cs" $info
+$code = $LASTEXITCODE
+Remove-Item $info
+if ($code -ne 0) { throw 'Build failed.' }
 "Built $exe"

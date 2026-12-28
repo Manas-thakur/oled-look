@@ -20,7 +20,7 @@ using WF = System.Windows.Forms;
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("OLED Look")]
 [assembly: AssemblyProduct("OLED Look")]
-[assembly: AssemblyVersion("1.0.0.0")]
+
 
 namespace OledLook
 {
@@ -63,7 +63,7 @@ namespace OledLook
         readonly Application app;
         readonly Window win;
         readonly DisplayEngine engine;
-        readonly BrightnessControl brightness = new BrightnessControl();
+        readonly BrightnessControl brightness = new BrightnessControl(WmiBrightness.Read, WmiBrightness.Write);
         readonly Store store;
         readonly Settings settings;
         readonly WF.NotifyIcon tray;

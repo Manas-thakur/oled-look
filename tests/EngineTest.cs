@@ -16,11 +16,11 @@ static class EngineTest
         string dir = Path.Combine(Path.GetTempPath(), "oledlook-test-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
         ushort[] startRamp = DisplayEngine.ReadRamp();
-        int? startLevel = BrightnessControl.Read();
+        int? startLevel = WmiBrightness.Read();
         File.WriteAllText(Path.Combine(dir, "original-ramp.txt"),
             string.Join(",", Enumerable.Range(0, 768).Select(i => ((i % 256) * 257).ToString())));
         DisplayEngine e = new DisplayEngine(dir);
-        BrightnessControl b = new BrightnessControl();
+        BrightnessControl b = new BrightnessControl(WmiBrightness.Read, WmiBrightness.Write);
         try
         {
             foreach (Profile p in Settings.Defaults().Profiles) TryLook(e, p);
@@ -37,9 +37,9 @@ static class EngineTest
             Check("saturation accepted and read back " + err, err == null && back != null && back.Zip(m, (x, y) => Math.Abs(x - y)).Max() < 1e-3);
 
             b.Request(30); b.WaitIdle(5000); Thread.Sleep(500);
-            Check("brightness set to 30, reads " + BrightnessControl.Read(), BrightnessControl.Read() == 30);
+            Check("brightness set to 30, reads " + WmiBrightness.Read(), WmiBrightness.Read() == 30);
             b.Request(null); b.WaitIdle(5000); Thread.Sleep(500);
-            Check("brightness put back to " + startLevel + ", reads " + BrightnessControl.Read(), BrightnessControl.Read() == startLevel);
+            Check("brightness put back to " + startLevel + ", reads " + WmiBrightness.Read(), WmiBrightness.Read() == startLevel);
 
             Store store = new Store(dir);
             Settings s = store.Load();

@@ -1,0 +1,206 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+
+namespace OledLook
+{
+    static class Program
+    {
+        const string Help = "OLED Look\n"
+            + "  oled-look                    open the window\n"
+            + "  oled-look --tray             start in the background\n"
+            + "  oled-look --profile NAME     switch to a profile (name or number)\n"
+            + "  oled-look --list             list your profiles\n"
+            + "  oled-look --quit             restore the display and quit\n"
+            + "  oled-look --start-at-login on|off\n"
+            + "  oled-look --self-test        check what works on this computer\n"
+            + "  oled-look --version";
+
+        public static string Dir, StartProfile;
+        public static bool StartHidden;
+        public static Socket Listener;
+
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
+                OperatingSystem.IsMacOS() ? "OLED Look" : "oled-look");
+            Directory.CreateDirectory(Dir);
+            string first = args.FirstOrDefault() ?? "";
+            string request = "show";
+            switch (first)
+            {
+                case "": break;
+                case "--tray": StartHidden = true; request = "ping"; break;
+                case "--quit": request = "quit"; break;
+                case "--profile":
+                    if (args.Length != 2) { Console.Error.WriteLine("Say which profile, for example: oled-look --profile \"Movie night\""); return 2; }
+                    StartHidden = true;
+                    StartProfile = args[1];
+                    request = "profile " + args[1].Replace('\n', ' ');
+                    break;
+                case "--list":
+                    var s = new Store(Dir).Load();
+                    for (int i = 0; i < s.Profiles.Count; i++) Console.WriteLine((s.Profiles[i].Name == s.Active ? "* " : "  ") + i + "  " + s.Profiles[i].Name);
+                    return 0;
+                case "--version": Console.WriteLine(Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); return 0;
+                case "--start-at-login":
+                    if (args.Length != 2 || args[1] is not ("on" or "off")) { Console.Error.WriteLine("Use on or off."); return 2; }
+                    string problem = LoginItem.Set(args[1] == "on");
+                    if (problem != null) Console.Error.WriteLine(problem);
+                    return problem == null ? 0 : 1;
+                case "--self-test":
+                    if (Ask("ping") != null) { Console.Error.WriteLine("Quit OLED Look first, so the test starts from your original display."); return 2; }
+                    return SelfTest.Run();
+                default: Console.WriteLine(Help); return first is "--help" or "-h" ? 0 : 2;
+            }
+
+            string answer = Ask(request);
+            if (answer != null)
+            {
+                if (answer != "ok") Console.Error.WriteLine(answer);
+                return answer == "ok" ? 0 : 1;
+            }
+            if (first == "--quit") return 0;
+            if (StartProfile != null && FindProfile(new Store(Dir).Load(), StartProfile) == null)
+            {
+                Console.Error.WriteLine("There's no profile called " + StartProfile + ".");
+                return 1;
+            }
+            File.Delete(SocketPath);
+            Listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            Listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
+            Listener.Listen(4);
+            return BuildAvaloniaApp().StartWithClassicDesktopLifetime(Array.Empty<string>(), ShutdownMode.OnExplicitShutdown);
+        }
+
+        public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
+            .UsePlatformDetect()
+            .With(new MacOSPlatformOptions { ShowInDock = false })
+            .WithInterFont();
+
+        static string SocketPath => Path.Combine(Dir, "run.sock");
+
+        // A profile can be given by name or by the number shown next to it.
+        public static Profile FindProfile(Settings s, string wanted) =>
+            s.Find(wanted) ?? (int.TryParse(wanted, out int i) && i >= 0 && i < s.Profiles.Count ? s.Profiles[i] : null);
+
+        // Sends one line to the running app. Null means it isn't running.
+        static string Ask(string line)
+        {
+            if (!File.Exists(SocketPath)) return null;
+            try
+            {
+                using Socket c = new(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                c.ReceiveTimeout = 5000;
+                c.Connect(new UnixDomainSocketEndPoint(SocketPath));
+                using NetworkStream n = new(c);
+                using StreamWriter w = new(n) { AutoFlush = true };
+                using StreamReader r = new(n);
+                w.WriteLine(line);
+                return r.ReadLine() ?? "OLED Look didn't answer.";
+            }
+            catch (SocketException) { return null; }
+            catch (IOException) { return "OLED Look didn't answer."; }
+        }
+
+        public static void Listen(Func<string, string> handle)
+        {
+            Thread t = new(() =>
+            {
+                while (true)
+                {
+                    try
+                    {
+                        using Socket c = Listener.Accept();
+                        c.ReceiveTimeout = 2000;
+                        using NetworkStream n = new(c);
+                        using StreamReader r = new(n);
+                        using StreamWriter w = new(n) { AutoFlush = true };
+                        string line = r.ReadLine();
+                        if (line != null) w.WriteLine(handle(line));
+                    }
+                    catch (IOException) { }
+                    catch (SocketException) { }
+                    catch (ObjectDisposedException) { return; }
+                }
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        public static void StopListening() { Listener.Dispose(); File.Delete(SocketPath); }
+    }
+
+    public class App : Application
+    {
+        MainWindow window;
+        PosixSignalRegistration term, interrupt;
+
+        public override void Initialize() => AvaloniaXamlLoader.Load(this);
+
+        public override void OnFrameworkInitializationCompleted()
+        {
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            {
+                window = new MainWindow(desktop);
+                desktop.ShutdownRequested += (_, _) => window.CleanUp();
+                desktop.Exit += (_, _) => window.CleanUp();
+                term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, QuitOnSignal);
+                interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, QuitOnSignal);
+                Program.Listen(line => Dispatcher.UIThread.Invoke(() => window.Command(line)));
+                if (!Program.StartHidden) window.Open();
+            }
+            base.OnFrameworkInitializationCompleted();
+        }
+
+        void QuitOnSignal(PosixSignalContext c)
+        {
+            c.Cancel = true;
+            Dispatcher.UIThread.Post(() => window.Quit());
+        }
+    }
+
+    // Applies every starter profile to the real screens, checks what the screens report, and puts everything back.
+    static class SelfTest
+    {
+        public static int Run()
+        {
+            int failed = 0;
+            void Check(string what, bool ok) { Console.WriteLine((ok ? "PASS  " : "FAIL  ") + what); if (!ok) failed++; }
+            DisplayBackend d = DisplayBackend.Create(Program.Dir);
+            Console.WriteLine("Display method: " + d.Name);
+            if (d.Unsupported != null) { Console.WriteLine(d.Unsupported); return 3; }
+            Console.WriteLine("Saturation:     " + (d.CanSaturate ? "yes" : "no. " + d.NoSaturationReason));
+            int? level = ScreenBrightness.Read();
+            Console.WriteLine("Brightness:     " + (level.HasValue ? level + "%" : "not available"));
+            try
+            {
+                foreach (Profile p in Settings.Defaults().Profiles)
+                {
+                    string problem = d.Apply(p);
+                    int off = d.Error();
+                    Check(p.Name + ", largest difference " + off + " of 65535 " + problem, problem == null && off >= 0 && off <= 700);
+                }
+            }
+            finally { d.Restore(); }
+            Profile untouched = new();
+            Check("display put back", d.Apply(untouched) == null && d.Error() <= 700);
+            d.Restore();
+
+            IntPtr[] m = X11Display.Ctm(new[] { 1.0, -0.5 });
+            Check("color matrix encoding", m[0] == 0 && m[1] == 1 && m[2] == unchecked((IntPtr)0x80000000L) && m[3] == unchecked((IntPtr)0x80000000L));
+            Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
+            return failed == 0 ? 0 : 1;
+        }
+    }
+}

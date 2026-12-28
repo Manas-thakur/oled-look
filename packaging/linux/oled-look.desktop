@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OLED Look
+Comment=Display profiles with deeper blacks and richer color
+Exec=oled-look
+Icon=oled-look
+Categories=Settings;HardwareSettings;
+Keywords=display;contrast;color;brightness;gamma;

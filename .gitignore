@@ -1,2 +1,7 @@
 *.exe
 *.pdb
+bin/
+obj/
+/dist/
+/shots/
+__pycache__/

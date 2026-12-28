@@ -1,0 +1,127 @@
+name: Build
+# Builds, installs and tests every package. Pushing a tag like v1.2.0 also publishes them as a release.
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: sudo apt-get update -q && sudo apt-get install -qy rpm xvfb openbox xdotool imagemagick x11-xserver-utils python3-dbus python3-gi dbus
+      - run: bash packaging/linux/build.sh ${{ matrix.arch }}
+      - name: Install the .deb
+        run: sudo apt-get install -qy ./dist/*.deb
+      - name: Test the app
+        run: bash tests/linux.sh
+      - name: Install the .rpm on Fedora
+        run: docker run --rm -v "$PWD/dist:/dist:ro" fedora:latest bash -c 'dnf install -qy /dist/*.rpm && oled-look --version && desktop=$(cat /usr/share/applications/oled-look.desktop) && ! ldd /usr/lib/oled-look/*.so | grep "not found"'
+      - name: Install the .tar.gz for one user
+        run: |
+          mkdir t && tar -xzf dist/*.tar.gz -C t
+          export HOME=$PWD/t/home; mkdir "$HOME"
+          t/oled-look-*/install.sh
+          "$HOME/.local/bin/oled-look" --version
+          t/oled-look-*/install.sh --uninstall
+          test ! -e "$HOME/.local/bin/oled-look"
+      - uses: actions/upload-artifact@v5
+        with: { name: 'packages-linux-${{ matrix.arch }}', path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: 'shots-linux-${{ matrix.arch }}', path: shots }
+
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: macos-15 }
+          - { arch: x64, runner: macos-15-intel }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with: { dotnet-version: 10.0.x }
+      - run: bash packaging/macos/build.sh ${{ matrix.arch }}
+      - name: Install and test the app
+        run: bash tests/macos.sh
+      - uses: actions/upload-artifact@v5
+        with: { name: 'packages-macos-${{ matrix.arch }}', path: dist/*, if-no-files-found: error }
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with: { name: 'shots-macos-${{ matrix.arch }}', path: shots }
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v5
+      - run: .\build.ps1
+      - name: Build the installer and portable zip
+        run: |
+          $v = (Get-Content VERSION -Raw).Trim()
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
+          & $iscc /Qp "/DVersion=$v" packaging\windows\installer.iss
+          if ($LASTEXITCODE) { exit 1 }
+          Compress-Archive OledLook.exe "dist\OLED-Look-$v-windows-portable.zip"
+          Get-ChildItem dist
+      - name: Install, start, and uninstall
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item dist\*-setup.exe).FullName
+          $exe = "$env:LOCALAPPDATA\Programs\OLED Look\OledLook.exe"
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\OLED Look.lnk"
+          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or -not (Test-Path $exe) -or -not (Test-Path $link)) { throw "install failed: $($p.ExitCode)" }
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 6; $app.Refresh()
+          if ($app.HasExited) { throw 'the app closed right after starting' }
+          "running, window: $($app.MainWindowTitle), version: $((Get-Item $exe).VersionInfo.FileVersion)"
+          if ($app.MainWindowTitle -ne 'OLED Look') { throw 'an error window or no window appeared' }
+          Stop-Process -Id $app.Id; Start-Sleep 1
+          Start-Process "$env:LOCALAPPDATA\Programs\OLED Look\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          Start-Sleep 3
+          if ((Test-Path $exe) -or (Test-Path $link)) { throw 'uninstall left files behind' }
+          'install, start and uninstall all worked'
+      - uses: actions/upload-artifact@v5
+        with: { name: packages-windows, path: dist/*, if-no-files-found: error }
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - run: test "$GITHUB_REF_NAME" = "v$(tr -d '[:space:]' < VERSION)"
+      - uses: actions/download-artifact@v6
+        with: { pattern: packages-*, path: dist, merge-multiple: true }
+      - run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --title "OLED Look ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md --verify-tag
+        env:
+          GH_TOKEN: ${{ github.token }}
