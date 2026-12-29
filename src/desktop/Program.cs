@@ -101,6 +101,9 @@ namespace OledLook
                 return 1;
             }
             AppDomain.CurrentDomain.UnhandledException += (_, e) => Stop(e.ExceptionObject as Exception);
+            // Before the screen is changed, so that a stop signal always puts it back.
+            using PosixSignalRegistration term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, App.QuitOnSignal),
+                interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, App.QuitOnSignal);
             DesktopUpdate.CleanUp();
             File.Delete(SocketPath);
             Listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -209,7 +212,7 @@ namespace OledLook
     public class App : Application
     {
         public static MainWindow Window { get; private set; }
-        PosixSignalRegistration term, interrupt;
+        static volatile bool ready, stopAsked;
 
         public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -227,18 +230,20 @@ namespace OledLook
                     e.Handled = true;
                     window.Hiccup();
                 };
-                term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, QuitOnSignal);
-                interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, QuitOnSignal);
                 Program.Listen(line => Dispatcher.UIThread.Invoke(() => window.Command(line)), () => Dispatcher.UIThread.Post(window.Quit));
                 if (!Program.StartHidden) window.Open();
+                ready = true;
+                if (stopAsked) Dispatcher.UIThread.Post(window.Quit);
             }
             base.OnFrameworkInitializationCompleted();
         }
 
-        void QuitOnSignal(PosixSignalContext c)
+        // While the app is still starting, this only leaves a note, and the app quits once it can put the screen back.
+        public static void QuitOnSignal(PosixSignalContext c)
         {
             c.Cancel = true;
-            Dispatcher.UIThread.Post(() => Window.Quit());
+            stopAsked = true;
+            if (ready) Dispatcher.UIThread.Post(() => Window.Quit());
         }
     }
 

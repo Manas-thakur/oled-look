@@ -589,6 +589,7 @@ namespace OledLook
 
         public void Quit()
         {
+            if (cleaned) return;   // already on its way out
             CleanUp();
             app.Shutdown();
         }

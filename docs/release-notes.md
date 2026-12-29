@@ -8,6 +8,7 @@ Fixes for crashes and lost settings, and support for more than one screen on Win
 - **Games on Windows** that reset the screen's colors no longer switch your profile off. It comes back within a few seconds.
 - **Fixed crashes on Windows:** after duplicating a profile with a long name several times, when another program was using the settings file, and on screens without an adjustable curve, such as remote desktops.
 - **Fixed:** turning OLED Look off and on during a game no longer leaves you stuck on the game's profile. Signing out puts your own brightness back. An update check that fails because you're offline is tried again after an hour.
+- **Fixed on macOS and Linux:** the screen could stay changed if the system stopped OLED Look just as it was starting.
 - **The Windows installer** closes and reopens a running OLED Look by itself.
 
 ## New in 1.3.0

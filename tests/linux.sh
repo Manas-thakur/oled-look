@@ -101,6 +101,14 @@ oled-look --profile 1 >> shots/app.log 2>&1 & app=$!
 curve 0.076 0.076
 kill -TERM "$app"
 curve 0.102 0.102
+for t in 0.1 0.3 0.5 0.6 0.7 0.8 0.9 1.0 1.2 1.5; do   # also at any moment while it is starting
+  oled-look --profile 1 >> shots/app.log 2>&1 & app=$!
+  sleep $t; kill -TERM "$app" 2> /dev/null || true
+  for _ in $(seq 100); do kill -0 "$app" 2> /dev/null || break; sleep 0.1; done
+  ! kill -0 "$app" 2> /dev/null || fail "stopped $t s after starting, but still running"
+  curve 0.102 0.102 > /dev/null || fail "stopped $t s after starting, and the display wasn't restored"
+done
+pass "a stop signal while starting restores the display too"
 
 echo "--- start at sign-in"
 oled-look --start-at-login on
