@@ -103,6 +103,7 @@ jobs:
           Compress-Archive OledLook.exe, LICENSE "dist\OLED-Look-$v-windows-portable.zip"
           Get-ChildItem dist
       - name: Install, start, and uninstall
+        timeout-minutes: 4
         run: |
           $ErrorActionPreference = 'Stop'
           $setup = (Get-Item dist\*-setup.exe).FullName
@@ -115,7 +116,9 @@ jobs:
           if ($app.HasExited) { throw 'the app closed right after starting' }
           "running, window: $($app.MainWindowTitle), version: $((Get-Item $exe).VersionInfo.FileVersion)"
           if ($app.MainWindowTitle -ne 'OLED Look') { throw 'an error window or no window appeared' }
-          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          # Not -Wait: that would also wait for the app, which the installer opens again.
+          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru; [void]$p.Handle
+          if (-not $p.WaitForExit(90000)) { throw 'installing over the running app never finished' }
           Start-Sleep 6
           $now = @(Get-Process OledLook -ErrorAction SilentlyContinue)
           if ($p.ExitCode -or -not $app.HasExited -or $now.Count -ne 1) { throw "installing over the running app failed: $($p.ExitCode), $($now.Count) running" }
