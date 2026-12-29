@@ -68,7 +68,7 @@ old=$(pgrep -x OledLook) || fail "the old version is running"
 OLEDLOOK_UPDATES=http://127.0.0.1:8765/good.json "$app" --update | tee shots/update.txt
 grep -q "Version 99.0.0 is installed" shots/update.txt && grep -q Restarted shots/update.txt || fail "update installed"
 [ "$(stat -f %i "$folder")" != "$before" ] || fail "app replaced"; codesign --verify --deep --strict "$folder"; pass "update installed"
-new=; for _ in $(seq 60); do new=$(pgrep -x OledLook || true); [ -n "$new" ] && [ "$new" != "$old" ] && break; sleep 0.5; done
+new=; for _ in $(seq 60); do new=$(pgrep -x OledLook || true); [[ "$new" =~ ^[0-9]+$ ]] && [ "$new" != "$old" ] && break; sleep 0.5; done
 [[ "$new" =~ ^[0-9]+$ ]] || fail "one version is running, got: $new"
 [ "$new" != "$old" ] || fail "new version took over"; pass "new version took over"
 [ ! -e "/Applications/.oled-look-old" ] || fail "old version cleaned up"; pass "old version cleaned up"

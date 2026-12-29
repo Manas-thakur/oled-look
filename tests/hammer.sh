@@ -5,7 +5,7 @@ set -euo pipefail
 app=$1 pid=$2 data=$3
 size() { ps -o rss= -p "$pid" | tr -d ' '; }
 round() { for i in $(seq "$1"); do ("$app" "${@:2}" > /dev/null 2>&1 || true) & done; }
-burst() { for n in 1 2 3 4 5; do round 1 --profile $n; round 1 --toggle; round 1; round 1 --list; wait_all; done; }
+burst() { for k in 1 2 3 4 5; do round 1 --profile $k; round 1 --toggle; round 1; round 1 --list; wait_all; done; }
 wait_all() { for j in $(jobs -p); do wait "$j" 2> /dev/null || true; done; }
 burst; sleep 1; before=$(size)
 end=$((SECONDS + 25)); n=0
