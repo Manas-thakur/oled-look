@@ -41,6 +41,9 @@ else
   echo "UNVERIFIED  this machine doesn't allow simulated key presses"
 fi
 
+echo "--- many requests at once"
+bash tests/hammer.sh "$app" "$(pgrep -x OledLook)" "$HOME/Library/Application Support/OLED Look"
+
 echo "--- start at sign-in"
 "$app" --start-at-login on
 plutil -lint ~/Library/LaunchAgents/io.github.manas-thakur.oled-look.plist

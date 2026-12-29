@@ -41,7 +41,7 @@ Download the file for your system from the [latest release](https://github.com/M
 | Fading | Yes | Yes | Yes | No |
 
 - Other Wayland desktops, such as KDE Plasma and Sway, don't let apps change screen color. Use an X11 session there.
-- On Windows the curve applies to the main display only, and saturation and extra dim to every display. On macOS and Linux every display changes.
+- Every display changes. Brightness is for built-in screens.
 - Some full-screen games may ignore the color changes.
 - Only one app at a time can control saturation and extra dim on Windows, so they won't work while Magnifier is on.
 
@@ -54,6 +54,12 @@ Download the file for your system from the [latest release](https://github.com/M
 | Extra dim | Magnification API | Part of the curve | Part of the curve |
 | Brightness | WMI | DisplayServices | logind |
 
+## Privacy
+
+OLED Look collects nothing. Its only connection is to GitHub, to look for a new version, and you can turn that off. See [PRIVACY.md](PRIVACY.md).
+
+## Where things are
+
 Profiles are stored in `%USERPROFILE%\oled-look`, `~/Library/Application Support/OLED Look` or `~/.config/oled-look`.
 
 ## Build
@@ -63,8 +69,8 @@ Profiles are stored in `%USERPROFILE%\oled-look`, `~/Library/Application Support
 | `src/core` | Profiles, automation, curve math and the preview picture, shared by every version |
 | `src/windows` | Windows app. `build.ps1` builds it with the compiler that ships with Windows, and `install.ps1` installs it |
 | `src/desktop` | macOS and Linux app (.NET 10, Avalonia) |
-| `packaging` | Installer scripts for each system |
-| `tests` | `CoreTest.cs` for the shared rules, `windows.ps1` for the Windows window, `update.ps1` for updating it, `EngineTest.cs` for a real Windows display, `linux.sh` and `macos.sh` for installed packages |
+| `packaging` | Installer scripts for each system. [`windows/STORE.md`](packaging/windows/STORE.md) explains how to publish in the Microsoft Store |
+| `tests` | `CoreTest.cs` for the shared rules, `windows.ps1` for the Windows window, `update.ps1` for updating it, `crash.ps1` for failures and random use, `store.ps1` for the Store package, `hammer.sh` for many requests at once, `EngineTest.cs` for a real Windows display, `linux.sh` and `macos.sh` for installed packages |
 | `design.md` | Colors, type and layout rules for both windows |
 
 GitHub Actions builds, installs and tests every package on each push. To release, update `VERSION` and `docs/release-notes.md` and push to `main`. If every check passes, the release is tagged and published automatically.

@@ -13,8 +13,14 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.18362
-; Asks the user to quit the running app first, so it can put the display back itself.
-AppMutex=Local\OledLook.Running
+; Closes the running app the way Windows does at sign-out, so it saves and puts the display back.
+CloseApplications=yes
+RestartApplications=no
+AppCopyright=Copyright (c) 2026 Manas-thakur. MIT License.
+AppSupportURL=https://github.com/Manas-thakur/oled-look/issues
+AppUpdatesURL=https://github.com/Manas-thakur/oled-look/releases/latest
+VersionInfoVersion={#Version}
+VersionInfoDescription=OLED Look installer
 SetupIconFile=..\..\src\windows\app.ico
 UninstallDisplayIcon={app}\OledLook.exe
 WizardStyle=modern
@@ -40,3 +46,26 @@ Type: files; Name: "{app}\OledLook.exe.old"
 
 [Run]
 Filename: "{app}\OledLook.exe"; Description: "Open OLED Look"; Flags: nowait postinstall skipifsilent
+; A silent update puts the app back the way it was.
+Filename: "{app}\OledLook.exe"; Parameters: "--tray"; Flags: nowait skipifnotsilent; Check: WasRunning
+
+[Code]
+var Running: Boolean;
+
+function InitializeSetup: Boolean;
+begin
+  Running := CheckForMutexes('Local\OledLook.Running');
+  Result := True;
+end;
+
+function WasRunning: Boolean;
+begin
+  Result := Running;
+end;
+
+function InitializeUninstall: Boolean;
+var Code: Integer;
+begin
+  Exec(ExpandConstant('{app}\OledLook.exe'), '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := True;
+end;

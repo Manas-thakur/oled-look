@@ -121,6 +121,7 @@ namespace OledLook
             pilotTimer.Start();
             watchTimer.Start();
             updateTimer.Start();
+            if (store.Problem != null) Notify(store.Problem);
         }
 
         static DispatcherTimer Timer(int ms, Action act)
@@ -563,10 +564,20 @@ namespace OledLook
             string result = await Task.Run(updater.Check);
             if (cleaned) return;
             UpdateButton.IsEnabled = true;
+            if (updater.Failed) updateTimer.Interval = TimeSpan.FromHours(1);   // it may just be offline
             UpdateButton.Content = updater.Installed != null ? "Restart to update" : updater.Available != null ? "Get the new version" : "Check for updates";
             bool news = updater.Installed != installed || updater.Available != available;
             if (asked || news) Notify(result);
             if (news) RefreshLists();
+        }
+
+        public void Hiccup() { loading = false; Notify("Something went wrong just now, but OLED Look is still running."); }
+
+        // Only when the app can't go on.
+        public void PutBack()
+        {
+            try { display.Restore(); }
+            catch (Exception e) { Trouble.Log(e); }
         }
 
         async void Restart(bool show)
@@ -636,7 +647,7 @@ namespace OledLook
                 void Commit()
                 {
                     if (time.Text == e.Time) return;
-                    if (DateTime.TryParse(time.Text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t)) { e.Time = t.ToString("HH:mm", CultureInfo.InvariantCulture); AutomationChanged(); }
+                    if (DateTime.TryParse(time.Text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime t)) { e.Time = time.Text = t.ToString("HH:mm", CultureInfo.InvariantCulture); AutomationChanged(); }
                     else { time.Text = e.Time; Notify("Type a time like 21:30 or 9:30 PM."); }
                 }
                 time.LostFocus += (_, _) => Commit();

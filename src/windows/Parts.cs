@@ -21,6 +21,7 @@ namespace OledLook
         [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
         [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr h, WindowProc p, IntPtr l);
 
+        static readonly int Self = Process.GetCurrentProcess().Id;
         const string StoreHost = "ApplicationFrameHost";   // draws the window for Store apps; the app itself is a child window
 
         // Null when nothing is in front, or this app is.
@@ -42,7 +43,7 @@ namespace OledLook
                 }, IntPtr.Zero);
                 name = inner;
             }
-            return pid == (uint)Process.GetCurrentProcess().Id ? null : name;
+            return pid == (uint)Self ? null : name;
         }
 
         static string NameOf(uint pid)
@@ -50,17 +51,18 @@ namespace OledLook
             try { using (Process p = Process.GetProcessById((int)pid)) return p.ProcessName; }
             catch (ArgumentException) { return null; }
             catch (InvalidOperationException) { return null; }
+            catch (System.ComponentModel.Win32Exception) { return null; }
         }
 
         public static List<string> Open()
         {
-            int self = Process.GetCurrentProcess().Id;
             SortedSet<string> names = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (Process p in Process.GetProcesses())
                 using (p)
                 {
-                    try { if (p.Id != self && p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "" && p.ProcessName != StoreHost && p.ProcessName != "explorer") names.Add(p.ProcessName); }
+                    try { if (p.Id != Self && p.MainWindowHandle != IntPtr.Zero && p.MainWindowTitle != "" && p.ProcessName != StoreHost && p.ProcessName != "explorer") names.Add(p.ProcessName); }
                     catch (InvalidOperationException) { }   // it closed while we were looking
+                    catch (System.ComponentModel.Win32Exception) { }
                 }
             return names.ToList();
         }

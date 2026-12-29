@@ -34,6 +34,7 @@ namespace OledLook
         readonly object one = new object();
 
         public string Installed { get; private set; }   // on disk, used from the next start
+        public bool Failed { get; private set; }        // the last check, so it's worth trying again soon
         public string Available { get; private set; }   // newer, but this copy has to be updated by hand
 
         // fileFor turns a version into the package this copy needs, or null if it can't replace itself.
@@ -51,8 +52,14 @@ namespace OledLook
         {
             lock (one)
             {
+                Failed = false;
                 try { return Run(); }
-                catch (Exception e) { return "Couldn't update: " + e.Message; }
+                catch (Exception e)
+                {
+                    Failed = true;
+                    if (e is HttpRequestException || e is OperationCanceledException) return "Couldn't get an answer from GitHub. Check your internet connection, then try again.";
+                    return "Couldn't update: " + e.Message;
+                }
             }
         }
 
@@ -92,7 +99,13 @@ namespace OledLook
                     File.WriteAllBytes(path, package);
                     install(path, version);
                 }
-                finally { Directory.Delete(dir, true); }
+                finally
+                {
+                    // The update counts even when an antivirus program is still looking at the download.
+                    try { Directory.Delete(dir, true); }
+                    catch (IOException) { }
+                    catch (UnauthorizedAccessException) { }
+                }
                 Installed = version;
                 return ReadyText();
             }

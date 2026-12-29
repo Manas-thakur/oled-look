@@ -78,7 +78,14 @@ namespace OledLook
             return "[Desktop Entry]\nType=Application\nName=OLED Look\nExec=\"" + quoted + "\" --tray\nIcon=oled-look\n";
         }
 
-        public static bool Enabled => File.Exists(FilePath) && File.ReadAllText(FilePath) == Content();
+        public static bool Enabled
+        {
+            get
+            {
+                try { return File.Exists(FilePath) && File.ReadAllText(FilePath) == Content(); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
+            }
+        }
 
         // Returns null on success, otherwise a message for the user.
         public static string Set(bool on)

@@ -22,6 +22,9 @@ using WF = System.Windows.Forms;
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 [assembly: AssemblyTitle("OLED Look")]
 [assembly: AssemblyProduct("OLED Look")]
+[assembly: AssemblyDescription("Display profiles with deeper blacks and richer color")]
+[assembly: AssemblyCompany("Manas-thakur")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 Manas-thakur. MIT License.")]
 
 namespace OledLook
 {
@@ -34,36 +37,79 @@ namespace OledLook
             get { return string.IsNullOrEmpty(TestDir) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "oled-look") : TestDir; }
         }
 
+        static readonly DateTime Started = DateTime.UtcNow;
+#if CRASHTEST
+        const int SettledSeconds = 5;
+#else
+        const int SettledSeconds = 60;
+#endif
+        static Controller controller;
+
         [STAThread]
         public static void Main(string[] args)
+        {
+            Trouble.Dir = Dir;
+            AppDomain.CurrentDomain.UnhandledException += delegate(object o, UnhandledExceptionEventArgs e) { Stop(e.ExceptionObject as Exception); };
+            try { Run(args); }
+            catch (Exception e) { Stop(e); }
+        }
+
+        static void Run(string[] args)
         {
             bool first;
             string id = string.IsNullOrEmpty(TestDir) ? "" : ".Test";
             using (Mutex mutex = new Mutex(true, "Local\\OledLook.Running" + id, out first))
             using (EventWaitHandle show = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\OledLook.Show" + id))
+            using (EventWaitHandle quit = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\OledLook.Quit" + id))
             {
-                // After an update, the version being replaced needs a moment to put the display back and close.
-                if (!first && args.Contains("--after-update"))
+                // For the uninstaller and scripts: closes the running copy, and returns once the screen is restored.
+                if (args.Contains("--quit"))
                 {
-                    try { first = mutex.WaitOne(20000); }
+                    if (first) return;
+                    quit.Set();
+                    try { mutex.WaitOne(15000); }
+                    catch (AbandonedMutexException) { }
+                    return;
+                }
+                // After an update or a crash, the copy being replaced needs a moment to put the display back and close.
+                if (!first)
+                {
+                    try { first = mutex.WaitOne(args.Contains("--after-update") ? 20000 : 0); }
                     catch (AbandonedMutexException) { first = true; }
                 }
                 if (!first) { show.Set(); return; }
-                WindowsUpdate.CleanUp();
+                Directory.CreateDirectory(Dir);
+                if (!StorePackage.Is) WindowsUpdate.CleanUp();
                 Application app = new Application();
                 app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                try
+                // One failed click or timer shouldn't close the app. Errors that keep coming should.
+                app.DispatcherUnhandledException += delegate(object o, DispatcherUnhandledExceptionEventArgs e)
                 {
-                    Controller c = new Controller(app);
-                    ThreadPool.RegisterWaitForSingleObject(show, delegate { app.Dispatcher.BeginInvoke(new Action(c.ShowWindow)); }, null, -1, false);
-                    if (!args.Contains("--tray")) c.ShowWindow();
-                    app.Run();
-                }
-                catch (Exception e)
-                {
-                    MessageBox.Show("OLED Look had to stop.\n\n" + e.Message, "OLED Look", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
+                    if (controller == null || !Trouble.Log(e.Exception)) return;
+                    e.Handled = true;
+                    controller.Hiccup();
+                };
+                controller = new Controller(app);
+                ThreadPool.RegisterWaitForSingleObject(show, delegate { app.Dispatcher.BeginInvoke(new Action(controller.ShowWindow)); }, null, -1, false);
+                ThreadPool.RegisterWaitForSingleObject(quit, delegate { app.Dispatcher.BeginInvoke(new Action(controller.Quit)); }, null, -1, true);
+                if (!args.Contains("--tray") && !(StorePackage.Is && StorePackage.StartedAtSignIn())) controller.ShowWindow();
+                app.Run();
             }
+        }
+
+        // Something went wrong that can't be worked around: put the screen back, then start again, or say so if it only just started.
+        static void Stop(Exception e)
+        {
+            if (e != null) Trouble.Log(e);
+            if (controller != null) controller.PutBack();
+            bool again = DateTime.UtcNow - Started > TimeSpan.FromSeconds(SettledSeconds);
+            if (again)
+            {
+                try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--after-update --tray") { UseShellExecute = false }); }
+                catch (System.ComponentModel.Win32Exception) { again = false; }
+            }
+            if (!again) MessageBox.Show("OLED Look had to stop, and your screen is back to its original colors.\n\n" + (e == null ? "" : e.Message + "\n\n") + "Details are in " + Path.Combine(Dir, "errors.log"), "OLED Look", MessageBoxButton.OK, MessageBoxImage.Error);
+            Environment.Exit(1);
         }
     }
 
@@ -86,7 +132,7 @@ namespace OledLook
         readonly AutoPilot pilot = new AutoPilot();
         readonly WF.NotifyIcon tray;
         readonly Updater updater = new Updater(Assembly.GetExecutingAssembly().GetName().Version, WindowsUpdate.FileFor, WindowsUpdate.Install);
-        readonly DispatcherTimer applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, updateTimer;
+        readonly DispatcherTimer applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer, updateTimer;
         readonly Stopwatch fadeClock = new Stopwatch();
         readonly IntPtr handle;
         readonly CurveView curve = new CurveView();
@@ -152,12 +198,16 @@ namespace OledLook
 
             applyTimer = Timer(25, delegate { fadeTimer.Stop(); Show(Target()); });
             saveTimer = Timer(500, delegate { Save(); RefreshLists(); });
-            reapplyTimer = Timer(2500, delegate { fadeTimer.Stop(); Show(Target()); });
+            reapplyTimer = Timer(2500, delegate { engine.FindScreens(); fadeTimer.Stop(); Show(Target()); });
             noticeTimer = Timer(8000, delegate { Notify(null); });
             fadeTimer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(15) };
             fadeTimer.Tick += delegate { FadeStep(); };
             pilotTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
             pilotTimer.Tick += delegate { RunPilot(); };
+
+            // Full-screen games and some drivers put the plain curve back.
+            watchTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            watchTimer.Tick += delegate { if (!comparing && !fadeTimer.IsEnabled && engine.WasReset()) Show(Target()); };
 
             updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };   // soon after starting, then daily
             updateTimer.Tick += delegate { updateTimer.Interval = TimeSpan.FromDays(1); if (settings.AutoUpdate) CheckForUpdate(false); };
@@ -186,7 +236,10 @@ namespace OledLook
             Open(settings.Current, false);
             RunPilot();
             pilotTimer.Start();
-            updateTimer.Start();
+            watchTimer.Start();
+            if (!StorePackage.Is) updateTimer.Start();
+            else Get<UIElement>("UpdateRow").Visibility = Get<UIElement>("UpdateButton").Visibility = Visibility.Collapsed;   // the Store does this
+            if (store.Problem != null) Notify(store.Problem);
             // Graphics drivers can reset the curve shortly after sign-in.
             reapplyTimer.Start();
         }
@@ -217,7 +270,7 @@ namespace OledLook
             Get<Button>("ImportButton").Click += delegate { Import(); };
             Toggled(Get<CheckBox>("UpdateSwitch"), delegate(bool on) { settings.AutoUpdate = on; Save(); if (on) CheckForUpdate(false); });
             Get<Button>("UpdateButton").Click += delegate { if (updater.Installed != null) Restart(true); else CheckForUpdate(true); };
-            Get<Button>("ReleasesButton").Click += delegate { Process.Start(Updater.Page); };
+            Get<Button>("ReleasesButton").Click += delegate { OpenPage(Updater.Page); };
             Get<Button>("QuitButton").Click += delegate { Quit(); };
 
             Toggled(Get<CheckBox>("ScheduleSwitch"), delegate(bool on)
@@ -269,7 +322,7 @@ namespace OledLook
                 // Nobody is looking at a locked screen, so it's a good time to move to a new version.
                 if (e.Reason == SessionSwitchReason.SessionLock) app.Dispatcher.BeginInvoke(new Action(delegate { if (updater.Installed != null && settings.AutoUpdate) Restart(win.IsVisible); }));
             };
-            app.SessionEnding += delegate { Save(); quitting = true; };
+            app.SessionEnding += delegate { CleanUp(); };
         }
 
         void Toggled(CheckBox box, Action<bool> act)
@@ -303,6 +356,7 @@ namespace OledLook
 
         void Show(Profile p)
         {
+            if (quitting) return;
             problem = engine.Apply(p);
             shown = p.Clone();
             ShowNotice();
@@ -313,7 +367,7 @@ namespace OledLook
         {
             Profile to = Target();
             if (!comparing) brightness.Request(!settings.Off && current.SetBrightness ? current.Brightness : (int?)null);
-            tray.Text = settings.Off ? "OLED Look: off" : "OLED Look: " + current.Name;
+            tray.Text = Settings.Cut(settings.Off ? "OLED Look: off" : "OLED Look: " + current.Name, 63);   // Windows allows no more
             fadeTimer.Stop();
             if (shown == null || comparing || !settings.Fade || !SystemParameters.ClientAreaAnimation) { Show(to); return; }
             fadeFrom = shown;
@@ -620,6 +674,7 @@ namespace OledLook
                 {
                     if (quitting) return;
                     b.IsEnabled = true;
+                    if (updater.Failed) updateTimer.Interval = TimeSpan.FromHours(1);   // it may just be offline
                     b.Content = updater.Installed != null ? "Restart to update" : "Check for updates";
                     if (asked || updater.Installed != before) Notify(result);
                     if (updater.Installed != before) RefreshLists();
@@ -629,23 +684,46 @@ namespace OledLook
 
         void Restart(bool show)
         {
-            Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--after-update" + (show ? "" : " --tray")) { UseShellExecute = false });
+            try { Process.Start(new ProcessStartInfo(Assembly.GetExecutingAssembly().Location, "--after-update" + (show ? "" : " --tray")) { UseShellExecute = false }); }
+            catch (System.ComponentModel.Win32Exception e) { Notify("Quit OLED Look and open it again to finish updating. " + e.Message); return; }
             Quit();
         }
 
-        void Quit()
+        void OpenPage(string address)
         {
+            try { Process.Start(address); }
+            catch (System.ComponentModel.Win32Exception) { Notify("Your browser didn't open. The page is " + address); }
+        }
+
+        public void Hiccup() { loading = false; Notify("Something went wrong just now, but OLED Look is still running."); }
+
+        // From any thread, and only when the app can't go on.
+        public void PutBack()
+        {
+            try { engine.RestoreCurves(); tray.Visible = false; }
+            catch (Exception e) { Trouble.Log(e); }
+        }
+
+        public void Quit()
+        {
+            CleanUp();
+            app.Shutdown();
+        }
+
+        // Runs once, whether the user quits or Windows is signing out.
+        void CleanUp()
+        {
+            if (quitting) return;
             Rename();
             Save();
             quitting = true;
-            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, updateTimer }) t.Stop();
+            foreach (DispatcherTimer t in new[] { applyTimer, saveTimer, reapplyTimer, noticeTimer, fadeTimer, pilotTimer, watchTimer, updateTimer }) t.Stop();
             SetKeys(false);
             engine.Restore();
             brightness.Request(null);
             brightness.WaitIdle(3000);
             tray.Visible = false;
             tray.Dispose();
-            app.Shutdown();
         }
 
         // ---- automation
@@ -687,7 +765,12 @@ namespace OledLook
                 {
                     if (time.Text == Clock(e)) return;
                     DateTime t;
-                    if (DateTime.TryParse(time.Text, out t)) { e.Time = t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture); AutomationChanged(); }
+                    if (DateTime.TryParse(time.Text, out t))
+                    {
+                        e.Time = t.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+                        time.Text = Clock(e);   // it loses focus again when the rows are rebuilt
+                        AutomationChanged();
+                    }
                     else { time.Text = Clock(e); Notify("Type a time like " + DateTime.Today.AddHours(21.5).ToString("t") + "."); }
                 };
                 time.LostKeyboardFocus += delegate { commit(); };
@@ -749,6 +832,11 @@ namespace OledLook
 
         IntPtr Hook(IntPtr h, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
+#if CRASHTEST
+            // Only in the build that tests/crash.ps1 makes: fail in the window, or in the background.
+            if (msg == 0x8001) throw new InvalidOperationException("crash test, window");
+            if (msg == 0x8002) new Thread(delegate() { throw new InvalidOperationException("crash test, background"); }).Start();
+#endif
             if (msg == 0x0312)
             {
                 int i = w.ToInt32() - 1;
@@ -763,13 +851,19 @@ namespace OledLook
 
         static bool StartupEnabled()
         {
+            if (StorePackage.Is) return StorePackage.StartupEnabled();
             using (RegistryKey k = Registry.CurrentUser.OpenSubKey(RunKey))
                 return k != null && string.Equals(k.GetValue(RunName) as string, StartupCommand(), StringComparison.OrdinalIgnoreCase);
         }
 
         void SetStartup(bool on)
         {
-            try
+            if (StorePackage.Is)
+            {
+                string why = StorePackage.SetStartup(on);
+                if (why != null) Notify(why);
+            }
+            else try
             {
                 using (RegistryKey k = Registry.CurrentUser.CreateSubKey(RunKey))
                     if (on) k.SetValue(RunName, StartupCommand()); else k.DeleteValue(RunName, false);

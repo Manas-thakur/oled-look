@@ -41,6 +41,7 @@ namespace OledLook
             Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create),
                 OperatingSystem.IsMacOS() ? "OLED Look" : "oled-look");
             Directory.CreateDirectory(Dir);
+            Trouble.Dir = Dir;
             string first = args.FirstOrDefault() ?? "";
             string request = "show";
             switch (first)
@@ -99,6 +100,7 @@ namespace OledLook
                 Console.Error.WriteLine("There's no profile called " + StartProfile + ".");
                 return 1;
             }
+            AppDomain.CurrentDomain.UnhandledException += (_, e) => Stop(e.ExceptionObject as Exception);
             DesktopUpdate.CleanUp();
             File.Delete(SocketPath);
             Listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -106,6 +108,18 @@ namespace OledLook
             Listener.Listen(4);
             return BuildAvaloniaApp().StartWithClassicDesktopLifetime(Array.Empty<string>(), ShutdownMode.OnExplicitShutdown);
         }
+
+        // Something went wrong that can't be worked around: put the screen back, then start again unless it only just started.
+        static void Stop(Exception e)
+        {
+            if (e != null) Trouble.Log(e);
+            Console.Error.WriteLine("OLED Look had to stop. Details are in " + Path.Combine(Dir, "errors.log"));
+            App.Window?.PutBack();
+            if (Environment.TickCount64 - Started > 60000) DesktopUpdate.Start(false);
+            Environment.Exit(1);
+        }
+
+        static readonly long Started = Environment.TickCount64;
 
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>()
             .UsePlatformDetect()
@@ -154,7 +168,7 @@ namespace OledLook
                         string line = r.ReadLine();
                         if (line == null) continue;
                         // Reply before quitting, or the app can be gone before the answer is sent.
-                        w.WriteLine(line == "quit" ? "ok" : handle(line));
+                        w.WriteLine(line == "quit" ? "ok" : Answer(handle, line));
                         if (line == "quit") quit();
                     }
                     catch (IOException) { }
@@ -164,6 +178,16 @@ namespace OledLook
             });
             listening.IsBackground = true;
             listening.Start();
+        }
+
+        static string Answer(Func<string, string> handle, string line)
+        {
+            try { return handle(line); }
+            catch (Exception e)
+            {
+                Trouble.Log(e);
+                return "Something went wrong: " + e.Message;
+            }
         }
 
         // On macOS, closing the socket hangs while the other thread waits for a connection, so give it one first.
@@ -184,7 +208,7 @@ namespace OledLook
 
     public class App : Application
     {
-        MainWindow window;
+        public static MainWindow Window { get; private set; }
         PosixSignalRegistration term, interrupt;
 
         public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -193,9 +217,16 @@ namespace OledLook
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
-                window = new MainWindow(desktop);
+                MainWindow window = Window = new MainWindow(desktop);
                 desktop.ShutdownRequested += (_, _) => window.CleanUp();
                 desktop.Exit += (_, _) => window.CleanUp();
+                // One failed click or timer shouldn't close the app. Errors that keep coming should.
+                Dispatcher.UIThread.UnhandledException += (_, e) =>
+                {
+                    if (!Trouble.Log(e.Exception)) return;
+                    e.Handled = true;
+                    window.Hiccup();
+                };
                 term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, QuitOnSignal);
                 interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, QuitOnSignal);
                 Program.Listen(line => Dispatcher.UIThread.Invoke(() => window.Command(line)), () => Dispatcher.UIThread.Post(window.Quit));
@@ -207,7 +238,7 @@ namespace OledLook
         void QuitOnSignal(PosixSignalContext c)
         {
             c.Cancel = true;
-            Dispatcher.UIThread.Post(() => window.Quit());
+            Dispatcher.UIThread.Post(() => Window.Quit());
         }
     }
 

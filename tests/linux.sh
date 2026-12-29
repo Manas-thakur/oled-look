@@ -63,6 +63,10 @@ python3 tests/curve.py
 sleep 5
 curve 0.076 0.076
 
+echo "--- many requests at once"
+bash tests/hammer.sh oled-look "$app" "$HOME/.config/oled-look"
+curve 0.076 0.076
+
 echo "--- crash: the next run still knows the original"
 kill -9 "$app"; sleep 1
 curve 0.076 0.076
@@ -70,6 +74,11 @@ oled-look --tray >> shots/app.log 2>&1 &
 sleep 4
 oled-look --quit
 curve 0.102 0.102
+
+echo "--- damaged settings come back from the last good copy"
+oled-look --profile Reading >> shots/app.log 2>&1 & sleep 3; oled-look --quit
+: > "$HOME/.config/oled-look/profiles.json"
+oled-look --list | grep -q '^\* 4  Reading' || fail "settings recovered"; pass "settings recovered"
 
 echo "--- a profile for one app"
 python3 - "$HOME/.config/oled-look/profiles.json" <<'PY'

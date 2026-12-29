@@ -1,4 +1,14 @@
-OLED Look now keeps itself up to date.
+Fixes for crashes and lost settings, and support for more than one screen on Windows.
+
+## New in 1.4.0
+
+- **Recovers by itself.** If something goes wrong, OLED Look carries on. If it can't, it puts your screen back, starts again and writes the details to `errors.log` next to your profiles. That file never leaves your computer.
+- **Your profiles are safer.** A power cut or a damaged file no longer loses them: OLED Look keeps the last good copy and goes back to it.
+- **Every screen on Windows.** Contrast, shadows and warmth now apply to all your screens, not only the main one.
+- **Games on Windows** that reset the screen's colors no longer switch your profile off. It comes back within a few seconds.
+- **Fixed crashes on Windows:** after duplicating a profile with a long name several times, when another program was using the settings file, and on screens without an adjustable curve, such as remote desktops.
+- **Fixed:** turning OLED Look off and on during a game no longer leaves you stuck on the game's profile. Signing out puts your own brightness back. An update check that fails because you're offline is tried again after an hour.
+- **The Windows installer** closes and reopens a running OLED Look by itself.
 
 ## New in 1.3.0
 
@@ -7,8 +17,6 @@ OLED Look now keeps itself up to date.
 - **The `.deb` and `.rpm`** only tell you when there is a new version, because your package manager installs those. The `.tar.gz` updates itself.
 - On macOS and Linux there is a new `--update` command.
 - **Fixed on macOS:** after *Quit*, OLED Look could stay stuck in the background, and then not open again.
-
-You need to install this version yourself. After that, updates are automatic.
 
 ## New in 1.2.0
 
@@ -37,9 +45,9 @@ macOS 14 or later is needed.
 
 ## First launch
 
-The packages aren't signed with a paid developer certificate, so Windows and macOS warn you once.
+The packages aren't signed yet, so Windows and macOS warn you once. The warning is about the missing signature. It doesn't mean a virus was found: every release is scanned with Microsoft Defender before it is published.
 
-- **Windows:** choose *More info*, then *Run anyway*.
+- **Windows:** choose *More info*, then *Run anyway*. If *Smart App Control* is on, Windows 11 blocks unsigned apps completely and offers no such button.
 - **macOS:** open the app once, then go to *System Settings > Privacy & Security* and choose *Open Anyway*.
 
 ## What works where

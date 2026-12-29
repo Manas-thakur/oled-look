@@ -21,10 +21,10 @@ namespace OledLook
             if (crashFile == null || !File.Exists(crashFile)) return;
             try
             {
-                foreach (var kv in Json.Read<Dictionary<string, ushort[]>>(File.ReadAllText(crashFile)))
-                    original[kv.Key] = kv.Value;
+                foreach (var kv in Json.Read<Dictionary<string, ushort[]>>(File.ReadAllText(crashFile)) ?? new())
+                    if (Look.Usable(kv.Value)) original[kv.Key] = kv.Value;
             }
-            catch (JsonException) { }
+            catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Trouble.Log(e); }
         }
 
         public abstract string Name { get; }
@@ -52,12 +52,15 @@ namespace OledLook
                 if (now == null) { problem = "Couldn't read a screen's color curve."; continue; }
                 if (!original.TryGetValue(s, out ushort[] o) || o.Length != now.Length)
                 {
-                    // Some drivers report an empty curve until one is set. Building on that would turn the screen black.
-                    original[s] = now.Max() < 1000 ? Straight(now.Length) : now;
+                    original[s] = Look.Usable(now) ? now : Look.Straight(now.Length);
                     learned = true;
                 }
             }
-            if (learned && crashFile != null) File.WriteAllText(crashFile, Json.Write(original));
+            if (learned && crashFile != null)
+            {
+                try { File.WriteAllText(crashFile, Json.Write(original)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Trouble.Log(e); }
+            }
             foreach (string s in screens)
             {
                 if (!original.ContainsKey(s)) continue;
@@ -76,8 +79,8 @@ namespace OledLook
             {
                 if (!written.TryGetValue(s, out ushort[] want)) return true;
                 ushort[] now = Read(s);
-                if (now == null || now.Length != want.Length || Far(now, want) < 700) continue;
-                if (Far(now, original[s]) < 700 || Far(now, Straight(now.Length)) < 700) return true;
+                if (now == null || now.Length != want.Length || Look.Far(now, want) < 700) continue;
+                if (Look.Far(now, original[s]) < 700 || Look.Far(now, Look.Straight(now.Length)) < 700) return true;
             }
             return false;
         }
@@ -89,7 +92,7 @@ namespace OledLook
             foreach (string s in Screens())
             {
                 ushort[] now = Read(s);
-                if (now != null && written.TryGetValue(s, out ushort[] want) && want.Length == now.Length) worst = Math.Max(worst, Far(now, want));
+                if (now != null && written.TryGetValue(s, out ushort[] want) && want.Length == now.Length) worst = Math.Max(worst, Look.Far(now, want));
             }
             return worst;
         }
@@ -106,21 +109,8 @@ namespace OledLook
             if (Unsupported != null) return;
             foreach (string s in Screens()) if (original.TryGetValue(s, out ushort[] o)) Write(s, o);
             if (CanSaturate) Saturate(0);
-            if (crashFile != null) File.Delete(crashFile);
-        }
-
-        static int Far(ushort[] a, ushort[] b)
-        {
-            if (a.Length != b.Length) return int.MaxValue;
-            int m = 0;
-            for (int i = 0; i < a.Length; i++) m = Math.Max(m, Math.Abs(a[i] - b[i]));
-            return m;
-        }
-
-        static ushort[] Straight(int length)
-        {
-            int n = length / 3;
-            return Enumerable.Range(0, length).Select(i => (ushort)((long)(i % n) * 65535 / (n - 1))).ToArray();
+            try { if (crashFile != null) File.Delete(crashFile); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
 
         public static DisplayBackend Create(string dir)
@@ -341,8 +331,12 @@ namespace OledLook
             string text = Shell.Run("busctl", new[] { "--user", "--json=short", "call", Service, ObjectPath, Service }.Concat(args));
             if (text == null) return null;
             if (text.Trim().Length == 0) return default(JsonElement);
-            using JsonDocument doc = JsonDocument.Parse(text);
-            return doc.RootElement.TryGetProperty("data", out JsonElement d) ? d.Clone() : default(JsonElement);
+            try
+            {
+                using JsonDocument doc = JsonDocument.Parse(text);
+                return doc.RootElement.TryGetProperty("data", out JsonElement d) ? d.Clone() : default(JsonElement);
+            }
+            catch (JsonException) { return null; }
         }
 
         // The serial changes whenever screens do, so it is read fresh for each call.
@@ -399,6 +393,7 @@ namespace OledLook
                 return p.ExitCode == 0 ? output.Result : null;
             }
             catch (System.ComponentModel.Win32Exception) { return null; }
+            catch (InvalidOperationException) { return null; }   // it ended while being stopped
         }
     }
 }

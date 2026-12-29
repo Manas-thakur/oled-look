@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with: { dotnet-version: 10.0.x }
       - run: sudo apt-get update -q && sudo apt-get install -qy rpm xvfb openbox xdotool imagemagick x11-xserver-utils python3-dbus python3-gi dbus xterm
+      - name: Check the shared rules
+        run: dotnet run --project tests/CoreTest.csproj
       - run: bash packaging/linux/build.sh ${{ matrix.arch }}
       - name: Install the .deb
         run: sudo apt-get install -qy ./dist/*.deb
@@ -89,6 +91,8 @@ jobs:
         run: .\tests\windows.ps1
       - name: Update from one version to another
         run: .\tests\update.ps1
+      - name: Crash it, then use it at random
+        run: .\tests\crash.ps1
       - name: Build the installer and portable zip
         run: |
           $v = (Get-Content VERSION -Raw).Trim()
@@ -111,20 +115,44 @@ jobs:
           if ($app.HasExited) { throw 'the app closed right after starting' }
           "running, window: $($app.MainWindowTitle), version: $((Get-Item $exe).VersionInfo.FileVersion)"
           if ($app.MainWindowTitle -ne 'OLED Look') { throw 'an error window or no window appeared' }
-          Stop-Process -Id $app.Id; Start-Sleep 1
+          $p = Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          Start-Sleep 6
+          $now = @(Get-Process OledLook -ErrorAction SilentlyContinue)
+          if ($p.ExitCode -or -not $app.HasExited -or $now.Count -ne 1) { throw "installing over the running app failed: $($p.ExitCode), $($now.Count) running" }
+          'installed over the running app, which came back'
           Start-Process "$env:LOCALAPPDATA\Programs\OLED Look\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           Start-Sleep 3
-          if ((Test-Path $exe) -or (Test-Path $link)) { throw 'uninstall left files behind' }
+          if ((Test-Path $exe) -or (Test-Path $link) -or (Get-Process OledLook -ErrorAction SilentlyContinue)) { throw 'uninstall left something behind' }
+          if (Test-Path "$env:USERPROFILE\oled-look\errors.log") { Get-Content "$env:USERPROFILE\oled-look\errors.log"; throw 'errors were logged' }
           'install, start and uninstall all worked'
+      - name: Scan the packages with Microsoft Defender
+        run: .\tests\scan.ps1
       - uses: actions/upload-artifact@v5
         with: { name: packages-windows, path: dist/*, if-no-files-found: error }
       - uses: actions/upload-artifact@v5
         if: always()
         with: { name: shots-windows, path: shots }
 
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: powershell } }
+    steps:
+      - uses: actions/checkout@v5
+      - run: .\build.ps1
+      - run: .\packaging\windows\msix.ps1 -TestCertificate
+      - name: Install and use the Store package
+        run: .\tests\store.ps1
+      - name: Build the package to upload to the Store
+        run: |
+          .\packaging\windows\msix.ps1
+          Remove-Item dist\store\test.cer, dist\store\*-test.msix
+      - uses: actions/upload-artifact@v5
+        with: { name: microsoft-store, path: dist/store/*, if-no-files-found: error }
+
   release:
     if: github.ref_name == 'main'
-    needs: [linux, macos, windows]
+    needs: [linux, macos, windows, store]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

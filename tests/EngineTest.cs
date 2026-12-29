@@ -60,9 +60,19 @@ static class EngineTest
             File.WriteAllText(Path.Combine(dir, "profiles.json"), "{\"Profiles\":[null,{\"Name\":\"A\",\"Contrast\":900},{\"Name\":\"a\"}],\"Active\":\"gone\"}");
             again = new Store(dir).Load();
             Check("bad values repaired", again.Profiles.Count == 2 && again.Profiles[0].Locked && again.Find("A").Contrast == 100 && again.Active == "A" && again.Off);
-            File.WriteAllText(Path.Combine(dir, "profiles.json"), "{not json");
-            again = new Store(dir).Load();
-            Check("damaged file falls back to defaults and is kept", again.Profiles.Count == 6 && File.Exists(Path.Combine(dir, "profiles.json.damaged")));
+            e.Apply(Settings.Defaults().Profiles[1]);
+            Check("nothing to repair while the curve is in place", !e.WasReset());
+            e.RestoreCurves(); e.Apply(Settings.Defaults().Profiles[1]);
+            DisplayEngine other = new DisplayEngine(dir);   // stands in for a game that puts the plain curve back
+            other.RestoreCurves();
+            Check("a curve wiped by another program is noticed", e.WasReset());
+            e.Apply(new Profile { Contrast = 50 });
+            Check("the original curve is known after a crash", new DisplayEngine(dir).Apply(new Profile()) == null && DisplayEngine.ReadRamp().Zip(Look.Straight(768), (x, y) => Math.Abs(x - y)).Max() <= 256);
+            foreach (string bad in new[] { "", "null", "{oops", "{\"x\":null}", "{\"x\":[1,2]}", "[]" })
+            {
+                File.WriteAllText(Path.Combine(dir, "original-curves.json"), bad);
+                Check("starts with a damaged curve file: " + bad, new DisplayEngine(dir).Apply(new Profile()) == null);
+            }
             CoreTest.Run(Check);
         }
         finally
@@ -80,7 +90,7 @@ static class EngineTest
 
     static void TryLook(DisplayEngine e, Profile p)
     {
-        ushort[] want = e.BuildRamp(p);
+        ushort[] want = DisplayEngine.BuildRamp(p, Look.Straight(768));
         bool rising = true;
         for (int i = 1; i < 768; i++) if (i % 256 != 0 && want[i] < want[i - 1]) rising = false;
         string err = e.Apply(p);

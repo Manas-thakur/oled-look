@@ -144,11 +144,20 @@ namespace OledLook
             return Profiles.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
         }
 
+        public const int NameLength = 40;   // the name box has the same limit
+
         public string UniqueName(string wanted)
         {
-            string n = wanted;
-            for (int i = 2; Find(n) != null; i++) n = wanted + " " + i;
+            string n = Cut(wanted, NameLength);
+            for (int i = 2; Find(n) != null; i++) n = Cut(wanted, NameLength - 1 - i.ToString().Length) + " " + i;
             return n;
+        }
+
+        public static string Cut(string s, int length)
+        {
+            if (s.Length <= length) return s;
+            if (char.IsHighSurrogate(s[length - 1])) length--;   // never half an emoji
+            return s.Substring(0, length).Trim();
         }
 
         public static Settings Defaults()
@@ -169,10 +178,13 @@ namespace OledLook
         {
             List<Profile> clean = new List<Profile>();
             clean.Add(new Profile { Name = "Original", Locked = true });
-            foreach (Profile p in Profiles ?? new List<Profile>())
+            Schedule = (Schedule ?? new List<ScheduleEntry>()).Where(e => e != null).ToList();
+            Apps = (Apps ?? new List<AppRule>()).Where(a => a != null).ToList();
+            Profiles = (Profiles ?? new List<Profile>()).Where(p => p != null && !p.Locked && !string.IsNullOrWhiteSpace(p.Name)).ToList();
+            foreach (Profile p in Profiles)
             {
-                if (p == null || p.Locked || string.IsNullOrWhiteSpace(p.Name)) continue;
                 p.Name = p.Name.Trim();
+                if (p.Name.Length > NameLength) Rename(p, UniqueName(p.Name));
                 if (clean.Any(c => string.Equals(c.Name, p.Name, StringComparison.OrdinalIgnoreCase))) continue;
                 p.Clamp();
                 clean.Add(p);
@@ -181,8 +193,8 @@ namespace OledLook
             Profiles = clean;
             Profile active = Active == null ? null : Find(Active);
             if (active == null || active.Locked) { Active = Profiles[1].Name; Off = true; }
-            Schedule = (Schedule ?? new List<ScheduleEntry>()).Where(e => e != null && e.At().HasValue && Find(e.Profile ?? "") != null).ToList();
-            Apps = (Apps ?? new List<AppRule>()).Where(a => a != null && !string.IsNullOrWhiteSpace(a.App) && Find(a.Profile ?? "") != null).ToList();
+            Schedule = Schedule.Where(e => e.At().HasValue && Find(e.Profile ?? "") != null).ToList();
+            Apps = Apps.Where(a => !string.IsNullOrWhiteSpace(a.App) && Find(a.Profile ?? "") != null).ToList();
         }
     }
 
@@ -192,7 +204,8 @@ namespace OledLook
     {
         string lastSlot, lastRule, home;
 
-        public void Reset() { lastSlot = lastRule = home = null; }
+        // For turning the app off and on. The way back from an app is kept, because that app may still be in front.
+        public void Reset() { lastSlot = lastRule = null; }
 
         // Returns the profile to switch to, or null to leave things alone.
         public Profile Step(Settings s, DateTime now, string app)
@@ -203,10 +216,11 @@ namespace OledLook
             lastSlot = slotKey;
             AppRule rule = s.RuleFor(app);
             string ruleKey = rule == null ? null : rule.App + "|" + rule.Profile, result = null;
-            if (ruleKey != lastRule)
+            if (ruleKey != lastRule || (rule == null && home != null))
             {
-                if (rule != null && lastRule == null) home = s.Active;
+                if (rule != null && home == null) home = s.Active;
                 result = rule != null ? rule.Profile : home;
+                if (rule == null) home = null;
                 lastRule = ruleKey;
             }
             if (slotChanged) { if (rule != null) home = slot.Profile; else result = slot.Profile; }
@@ -237,9 +251,7 @@ namespace OledLook
             foreach (Profile p in f.Profiles)
             {
                 if (p == null || p.Locked || string.IsNullOrWhiteSpace(p.Name)) continue;
-                p.Name = p.Name.Trim();
-                if (p.Name.Length > 40) p.Name = p.Name.Substring(0, 40);
-                p.Name = s.UniqueName(p.Name);
+                p.Name = s.UniqueName(p.Name.Trim());
                 p.Clamp();
                 s.Profiles.Add(p);
                 added.Add(p);
@@ -259,32 +271,107 @@ namespace OledLook
 #endif
     }
 
+    // Keeps a short record of unexpected errors next to the profiles. It never leaves the computer.
+    public static class Trouble
+    {
+        static readonly object gate = new object();
+        static readonly Queue<DateTime> recent = new Queue<DateTime>();
+        public static string Dir;
+
+        // True while the app can sensibly carry on, false when errors come so fast that it can't.
+        public static bool Log(Exception e)
+        {
+            lock (gate)
+            {
+                DateTime now = DateTime.UtcNow;
+                recent.Enqueue(now);
+                while (now - recent.Peek() > TimeSpan.FromSeconds(10)) recent.Dequeue();
+                bool calm = recent.Count <= 5;
+                if (Dir == null || !calm) return calm;
+                try
+                {
+                    string file = Path.Combine(Dir, "errors.log");
+                    if (File.Exists(file) && new FileInfo(file).Length > 200000) File.Delete(file);
+                    File.AppendAllText(file, now.ToString("u") + " " + typeof(Trouble).Assembly.GetName().Version + "\r\n" + e + "\r\n\r\n");
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+                return calm;
+            }
+        }
+    }
+
     public class Store
     {
-        readonly string file;
-        public Store(string dir) { Directory.CreateDirectory(dir); file = Path.Combine(dir, "profiles.json"); }
+        readonly string file, spare;
+        bool unread;
+
+        public string Problem { get; private set; }   // something the user should know about loading
+
+        public Store(string dir) { Directory.CreateDirectory(dir); file = Path.Combine(dir, "profiles.json"); spare = file + ".bak"; }
 
         public Settings Load()
         {
-            if (!File.Exists(file)) return Settings.Defaults();
-            string text = File.ReadAllText(file);
+            string text = null;
+            try { Patiently(delegate { text = File.Exists(file) ? File.ReadAllText(file) : null; }); }
+            catch (Exception e)
+            {
+                if (!(e is IOException) && !(e is UnauthorizedAccessException)) throw;
+                unread = true;   // saving now would replace profiles that are fine
+                Problem = "Your profiles couldn't be opened, so nothing will be saved this time. Restart OLED Look to try again.";
+                return Settings.Defaults();
+            }
+            if (text == null) return Settings.Defaults();
+            Settings s = Parse(text);
+            if (s != null) return s;
+            try
+            {
+                File.Copy(file, file + ".damaged", true);
+                if (File.Exists(spare)) s = Parse(File.ReadAllText(spare));
+                if (s != null) File.Copy(spare, file, true);   // so the next save doesn't push the damaged file into the spare
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            Problem = s != null ? "Your profiles file was damaged, so OLED Look went back to the last good copy." : "Your profiles file was damaged, so these are the starting profiles. The damaged file is kept next to it.";
+            return s ?? Settings.Defaults();
+        }
+
+        static Settings Parse(string text)
+        {
             Settings s = null;
             try { s = Json.Read<Settings>(text); }
             catch (Exception) { }   // each serializer throws its own types; all mean the file is damaged
-            if (s == null)
-            {
-                File.Copy(file, file + ".damaged", true);
-                return Settings.Defaults();
-            }
-            s.Repair();
+            if (s != null) s.Repair();
             return s;
         }
 
         public void Save(Settings s)
         {
-            string tmp = file + ".tmp";
-            File.WriteAllText(tmp, Json.Write(s));
-            if (File.Exists(file)) File.Replace(tmp, file, null); else File.Move(tmp, file);
+            if (unread) return;
+            string text = Json.Write(s), tmp = file + ".tmp";
+            Patiently(delegate
+            {
+                // Written through to the disk first, so a power cut leaves either the old file or the new one.
+                using (FileStream f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+                {
+                    byte[] b = new System.Text.UTF8Encoding(false).GetBytes(text);
+                    f.Write(b, 0, b.Length);
+                    f.Flush(true);
+                }
+                if (File.Exists(file)) File.Replace(tmp, file, spare); else File.Move(tmp, file);
+            });
+        }
+
+        // Backup and antivirus programs can hold a file for a moment.
+        static void Patiently(Action act)
+        {
+            for (int left = 5; ; left--)
+            {
+                try { act(); return; }
+                catch (IOException) { if (left == 0) throw; }
+                catch (UnauthorizedAccessException) { if (left == 0) throw; }
+                Thread.Sleep(60);
+            }
         }
     }
 
@@ -298,6 +385,27 @@ namespace OledLook
             double gain = (channel == 0 ? 1 : channel == 1 ? 1 - 0.18 * w : 1 - 0.45 * w) * DimGain(p.Dim);
             double x = Math.Pow(v, 1 + p.Depth / 200.0);
             return ((1 - strength) * x + strength * x * x * (3 - 2 * x)) * gain;
+        }
+
+        // A plain, unadjusted curve, and the largest gap between two curves.
+        public static ushort[] Straight(int length)
+        {
+            int n = length / 3;
+            return Enumerable.Range(0, length).Select(i => (ushort)((long)(i % n) * 65535 / (n - 1))).ToArray();
+        }
+
+        public static int Far(ushort[] a, ushort[] b)
+        {
+            if (a.Length != b.Length) return int.MaxValue;
+            int m = 0;
+            for (int i = 0; i < a.Length; i++) m = Math.Max(m, Math.Abs(a[i] - b[i]));
+            return m;
+        }
+
+        // Some drivers report an empty curve. Building on that would turn the screen black.
+        public static bool Usable(ushort[] r)
+        {
+            return r != null && r.Length >= 6 && r.Length % 3 == 0 && r.Max() >= 1000;
         }
 
         public static double DimGain(int dim) { return 1 - dim / 100.0 * 0.7; }
@@ -353,7 +461,6 @@ namespace OledLook
         int? target;
         int? before;   // the user's own level, put back when a profile stops controlling brightness
 
-        // Both functions must handle their own errors.
         public BrightnessControl(Func<int?> read, Action<int> write)
         {
             this.read = read;
@@ -377,12 +484,17 @@ namespace OledLook
                 wake.WaitOne();
                 int? t;
                 lock (gate) t = target;
-                if (t.HasValue)
+                // Screens and drivers fail in their own ways. Brightness is a nicety, so it never takes the app down.
+                try
                 {
-                    if (!before.HasValue) before = read();
-                    write(t.Value);
+                    if (t.HasValue)
+                    {
+                        if (!before.HasValue) before = read();
+                        write(t.Value);
+                    }
+                    else if (before.HasValue) { write(before.Value); before = null; }
                 }
-                else if (before.HasValue) { write(before.Value); before = null; }
+                catch (Exception e) { Trouble.Log(e); }
                 lock (gate) if (Nullable.Equals(t, target)) idle.Set(); else wake.Set();
             }
         }

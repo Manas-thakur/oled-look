@@ -1,6 +1,6 @@
 # Builds OledLook.exe with the C# compiler that ships with Windows. Nothing to install.
 # Quit OLED Look from its tray icon first, or the exe is locked.
-param([string]$Version, [string]$Out)   # only for tests: another version, somewhere else
+param([string]$Version, [string]$Out, [string]$Define)   # only for tests: another version, somewhere else, with test hooks
 $ErrorActionPreference = 'Stop'
 $src = Join-Path $PSScriptRoot 'src\windows'
 if (-not $Version) { $Version = (Get-Content (Join-Path $PSScriptRoot 'VERSION') -Raw).Trim() }
@@ -40,13 +40,14 @@ if (-not (Test-Path $ico)) {
 $exe = if ($Out) { $Out } else { Join-Path $PSScriptRoot 'OledLook.exe' }
 $info = Join-Path ([IO.Path]::GetTempPath()) "OledLook-version-$PID.cs"
 "[assembly: System.Reflection.AssemblyVersion(`"$version.0`")]" | Set-Content $info -Encoding ascii
-& "$fw\csc.exe" /nologo /define:NETFRAMEWORK /target:winexe /platform:x64 /optimize+ "/out:$exe" "/lib:$fw\WPF" `
+& "$fw\csc.exe" /nologo "/define:NETFRAMEWORK;$Define" /target:winexe /platform:x64 /optimize+ "/out:$exe" "/lib:$fw\WPF" `
   "/win32icon:$ico" "/win32manifest:$src\app.manifest" "/resource:$src\MainWindow.xaml,MainWindow.xaml" "/resource:$ico,app.ico" `
   /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll `
   /r:UIAutomationTypes.dll /r:UIAutomationProvider.dll `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Management.dll /r:System.Web.Extensions.dll `
   /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll `
-  "$PSScriptRoot\src\core\Core.cs" "$PSScriptRoot\src\core\Scene.cs" "$PSScriptRoot\src\core\Updates.cs" "$src\Engine.cs" "$src\Update.cs" "$src\Parts.cs" "$src\App.cs" $info
+  "/r:$env:WINDIR\System32\WinMetadata\Windows.ApplicationModel.winmd" "/r:$env:WINDIR\System32\WinMetadata\Windows.Foundation.winmd" /r:System.Runtime.dll `
+  "$PSScriptRoot\src\core\Core.cs" "$PSScriptRoot\src\core\Scene.cs" "$PSScriptRoot\src\core\Updates.cs" "$src\Engine.cs" "$src\Update.cs" "$src\StorePackage.cs" "$src\Parts.cs" "$src\App.cs" $info
 $code = $LASTEXITCODE
 Remove-Item $info
 if ($code -ne 0) { throw 'Build failed.' }

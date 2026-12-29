@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using OledLook;
 
@@ -67,6 +68,27 @@ static class CoreTest
         check("import: free name, same look, no original", added.Count == 1 && added[0].Name != "Mine" && added[0].Contrast == 33 && added[0].Dim == 40 && old.Profiles.Count == 3);
         check("import: other files are refused", ProfileFile.AddTo(old, "[1,2]").Count == 0 && ProfileFile.AddTo(old, "hello").Count == 0 && ProfileFile.AddTo(old, "{}").Count == 0 && old.Profiles.Count == 3);
 
+        // Off and on again while a game is in front must not lose the way back.
+        s = Settings.Defaults(); s.AppsOn = true;
+        s.Apps.Add(new AppRule { App = "Game", Profile = "Dark games" });
+        pilot = new AutoPilot();
+        Step(pilot, s, At(9, 0), "desk"); Step(pilot, s, At(9, 1), "Game"); pilot.Reset();
+        check("app rule: still on after off and on", Step(pilot, s, At(9, 2), "Game") == "Dark games");
+        check("app rule: goes back after off and on", Step(pilot, s, At(9, 3), "desk") == "OLED look");
+        s.Active = "Reading";
+        check("app rule: a later pick stays", Step(pilot, s, At(9, 4), "desk") == "Reading");
+
+        string name = new string('x', 40);
+        for (int i = 0; i < 12; i++) { name = s.UniqueName(name + " copy"); s.Profiles.Add(new Profile { Name = name }); }
+        check("names: copies of copies stay short and different", s.Profiles.All(p => p.Name.Length <= 40) && s.Profiles.Select(p => p.Name.ToLower()).Distinct().Count() == s.Profiles.Count);
+        string emoji = Settings.Cut(new string('a', 39) + "\U0001F600", 40);
+        check("names: never half an emoji", emoji == new string('a', 39));
+        s = Json.Read<Settings>("{\"Profiles\":[null,{\"Name\":\"" + new string('y', 90) + "\"},{\"Name\":\"" + new string('y', 95) + "\"}],\"Active\":\"" + new string('y', 95) + "\",\"Schedule\":[null,{\"Time\":\"25:99\"},{\"Time\":\"08:00\",\"Profile\":\"" + new string('y', 90) + "\"}],\"Apps\":null}");
+        s.Repair();
+        check("names: long ones in a file are shortened, rules follow", s.Profiles.Count == 3 && s.Profiles.All(p => p.Name.Length <= 40) && s.Active == s.Profiles[2].Name && !s.Off && s.Schedule.Count == 1 && s.Schedule[0].Profile == s.Profiles[1].Name);
+
+        Files(check);
+
         Profile dark = new Profile { Dim = 100 };
         check("extra dim: white at 30%", Math.Abs(Look.Curve(dark, 0, 1) - 0.3) < 1e-6);
         Profile half = Look.Blend(new Profile(), new Profile { Contrast = 100, Warmth = 50 }, 0.5);
@@ -75,5 +97,55 @@ static class CoreTest
         byte[] same = Scene.Apply(scene, new Profile()), warm = Scene.Apply(scene, new Profile { Warmth = 100 });
         check("picture: untouched by a neutral profile", same.SequenceEqual(scene));
         check("picture: warmth lowers blue", warm.Where((v, i) => i % 4 == 0).Sum(v => (int)v) < scene.Where((v, i) => i % 4 == 0).Sum(v => (int)v) * 0.7);
+    }
+
+    // Everything that can happen to the settings file.
+    static void Files(Action<string, bool> check)
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "oledlook-files-" + Guid.NewGuid().ToString("N")), file = Path.Combine(dir, "profiles.json");
+        Store store = new Store(dir);
+        Settings s = store.Load();
+        s.Profiles.Add(new Profile { Name = "Mine", Contrast = 12 });
+        store.Save(s); store.Save(s);
+        string good = File.ReadAllText(file);
+        int back = 0, bad = 0;
+        Random dice = new Random(7);
+        List<string> broken = new List<string> { "", " ", "null", "{not json", "[]", "7", new string('\0', 300), "{\"Profiles\":7}", "{\"Profiles\":[{\"Contrast\":\"high\"}]}" };
+        for (int i = 0; i < 200; i++) broken.Add(good.Substring(0, dice.Next(good.Length - 1)));   // cut off by a power failure
+        foreach (string text in broken)
+        {
+            File.WriteAllText(file, text);
+            Store again = new Store(dir);
+            Settings r = again.Load();
+            if (r.Find("Mine") != null && again.Problem != null) back++; else { bad++; Console.WriteLine("      not recovered: " + text.Substring(0, Math.Min(60, text.Length))); }
+            again.Save(r);
+        }
+        check("files: " + back + " damaged files all recovered from the last good copy", bad == 0);
+
+        // Random edits must never throw or lose the way back to the original.
+        bool sound = true;
+        for (int i = 0; i < 2000; i++)
+        {
+            char[] c = good.ToCharArray();
+            for (int k = 0; k < 4; k++) c[dice.Next(c.Length)] = (char)dice.Next(32, 126);
+            File.WriteAllText(file, new string(c));
+            Settings r = new Store(dir).Load();
+            sound &= r.Profiles.Count >= 2 && r.Original.Locked && r.Current != null && r.Profiles.All(p => p.Name.Length <= 40 && p.Contrast >= 0 && p.Contrast <= 100);
+            foreach (Profile p in r.Profiles) p.Summary();
+            if (i % 50 == 0) { File.WriteAllText(file, good); File.WriteAllText(file + ".bak", good); }
+        }
+        check("files: 2000 randomly changed files all load", sound);
+
+        File.WriteAllText(file, good);
+        if (Path.DirectorySeparatorChar == '\\')   // only Windows locks files this way
+            using (File.Open(file, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                Store locked = new Store(dir);
+                Settings r = locked.Load();
+                locked.Save(r);
+                check("files: a locked file starts with the basics and is not replaced", r.Profiles.Count == 6 && locked.Problem != null);
+            }
+        check("files: the locked profiles are still there", new Store(dir).Load().Find("Mine") != null);
+        Directory.Delete(dir, true);
     }
 }

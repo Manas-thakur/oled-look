@@ -359,7 +359,7 @@
               <CheckBox x:Name="KeysSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Keyboard shortcuts"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Keyboard shortcuts"/><TextBlock x:Name="KeysText" Style="{StaticResource Caption}" Text="Ctrl + Alt + Shift + 1 to 9 picks a profile from any app. 0 turns OLED Look off and on."/></StackPanel>
             </DockPanel>
-            <DockPanel Margin="0,20,0,0">
+            <DockPanel x:Name="UpdateRow" Margin="0,20,0,0">
               <CheckBox x:Name="UpdateSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Update automatically"/>
               <StackPanel Margin="0,0,24,0"><TextBlock Text="Update automatically"/><TextBlock Style="{StaticResource Caption}" Text="Checks GitHub once a day. Switches when you lock your PC or restart the app."/></StackPanel>
             </DockPanel>
