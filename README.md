@@ -4,7 +4,9 @@ A small tray app for Windows, macOS and Linux that gives an LCD screen deeper sh
 
 It can't turn an LCD into an OLED: the backlight stays on, so black is still dark grey in a dark room.
 
-![OLED Look window](docs/screenshot.png)
+![The OLED Look window before and after turning on the OLED deep profile](docs/before-after.gif)
+
+*Before and after, with the* OLED deep *profile. Screenshots can't capture the effect, so the "after" side is drawn with the app's own color math.*
 
 ## Install
 
